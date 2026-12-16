@@ -8,7 +8,7 @@ usage() {
 
 [[ $# -ge 1 && $# -le 2 ]] || usage
 APP_INPUT=$1
-VERSION=${2:-0.1.0}
+VERSION=${2:-1.4}
 [[ -d "$APP_INPUT" ]] || { echo "Erro: .app não encontrado: $APP_INPUT" >&2; exit 1; }
 [[ -f "$APP_INPUT/Info.plist" ]] || { echo "Erro: Info.plist ausente no .app" >&2; exit 1; }
 [[ "$VERSION" =~ ^[0-9A-Za-z][0-9A-Za-z.+:~-]*$ ]] || { echo "Erro: versão inválida" >&2; exit 2; }

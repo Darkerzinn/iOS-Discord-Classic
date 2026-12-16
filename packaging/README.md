@@ -13,11 +13,11 @@ O script também não assina o aplicativo nem cria entitlements. A assinatura ad
 Na raiz do repositório, passe o caminho de um `.app` válido e, opcionalmente, a versão:
 
 ```sh
-./scripts/package-cydia.sh /caminho/para/DiscordClassic.app 0.1.0
+./scripts/package-cydia.sh /caminho/para/DiscordClassic.app 1.4
 ```
 
-O script cria o `.deb`, `Packages` e `Packages.gz` em `docs/`, que é a pasta preparada para GitHub Pages. Ele falha se o aplicativo, o `Info.plist` ou as ferramentas necessárias estiverem ausentes. O pacote usa os valores de `packaging/control`; o identificador ainda é provisório.
+O script cria o `.deb`, `Packages` e `Packages.gz` em `docs/`, publicado pelo GitHub Pages. Ele falha se o aplicativo, o `Info.plist` ou as ferramentas necessárias estiverem ausentes. O Bundle ID do app e o campo `Package` são `com.darkerzinn.discordclassic`; por padrão, o pacote usa a versão pública `1.4`, alinhada a `CFBundleShortVersionString`. O número de build do app (`CFBundleVersion`) é mantido separadamente.
 
 ## Antes de publicar
 
-Confirme o Bundle ID do aplicativo e o identificador do pacote; confirme também o repositório GitHub e o URL final do Pages. Compile, inspecione o conteúdo do `.deb`, valide os índices e teste a instalação em um dispositivo compatível. Só então publique os artefatos em `docs/` e configure o source no Cydia. Atualmente não há URL de source nem release confirmados.
+O Pages está ativo em https://darkerzinn.github.io/iOS-Discord-Classic/ e já usa `docs/` do branch de desenvolvimento. Esse será o endereço-base do source Cydia depois que o pacote e `Packages.gz` forem gerados e verificados; no momento, não há `.deb`, índices ou feed pronto. Compile o app para ARMv7, inspecione o conteúdo do pacote, valide os índices e teste a instalação em um dispositivo antes de publicar.

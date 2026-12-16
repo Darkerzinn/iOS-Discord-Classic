@@ -29,7 +29,9 @@ O cliente solicita um token de usuário e o envia como credencial nas requisiç�
 
 Abra `Discord Classic.xcodeproj` em um Xcode/toolchain compatível e compile o alvo de dispositivo ARMv7. Depois de obter um `.app` válido, as instruções e o script-base para gerar um pacote Debian/Cydia estão em [`packaging/README.md`](packaging/README.md) e [`scripts/package-cydia.sh`](scripts/package-cydia.sh). O script não compila o aplicativo e não cria um app de demonstração.
 
-O Bundle ID herdado do app é `com.Trevir.Discord`, enquanto o ID Cydia proposto em `packaging/control` é `com.darkerzinn.discordclassic`; confirme se deve manter o primeiro para atualizar instalações existentes ou migrar ambos para o segundo. Não publique um source Cydia até que a identidade, as versões, o pacote e os índices tenham sido definidos e verificados.
+O Bundle ID do app e o identificador do pacote Cydia foram definidos como `com.darkerzinn.discordclassic`. A versão pública do app e do pacote é `1.4`; `CFBundleVersion` permanece `1.0` como número de build. Instalações antigas identificadas como `com.Trevir.Discord` não serão atualizadas por esse app e podem exigir nova instalação e login.
+
+Não há build `.app`, pacote `.deb` ou source Cydia publicado. Antes de publicar, compile e teste em dispositivo ARMv7, gere e inspecione o pacote e valide os índices.
 
 ## Créditos e licença
 
