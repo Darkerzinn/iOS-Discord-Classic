@@ -8,7 +8,7 @@ Discord e suas marcas pertencem aos respectivos titulares. Este projeto não é 
 
 A branch de desenvolvimento contém uma atualização de interface escura, navegação de servidores e canais, melhorias no envio e na atualização de mensagens, carregamento paginado do histórico e armazenamento do token no Chaveiro do iOS. O código ainda precisa de compilação com Xcode/SDK compatíveis e de testes em um dispositivo ARMv7. **Não há build `.app`, pacote `.deb` ou source Cydia publicado.**
 
-O repositório público de desenvolvimento é [Darkerzinn/iOS-Discord-Classic](https://github.com/Darkerzinn/iOS-Discord-Classic). A página em `docs/index.html` está preparada para GitHub Pages, mas o site ainda não foi ativado.
+O repositório público de desenvolvimento é [Darkerzinn/iOS-Discord-Classic](https://github.com/Darkerzinn/iOS-Discord-Classic). O [site do projeto](https://darkerzinn.github.io/iOS-Discord-Classic/) é publicado pelo GitHub Pages a partir de `docs/` no branch de desenvolvimento.
 
 ## Compatibilidade pretendida
 
@@ -29,7 +29,7 @@ O cliente solicita um token de usuário e o envia como credencial nas requisiç�
 
 Abra `Discord Classic.xcodeproj` em um Xcode/toolchain compatível e compile o alvo de dispositivo ARMv7. Depois de obter um `.app` válido, as instruções e o script-base para gerar um pacote Debian/Cydia estão em [`packaging/README.md`](packaging/README.md) e [`scripts/package-cydia.sh`](scripts/package-cydia.sh). O script não compila o aplicativo e não cria um app de demonstração.
 
-O Bundle ID herdado do app é `com.Trevir.Discord`, enquanto o ID Cydia proposto em `packaging/control` é `com.darkerzinn.discordclassic`; confirme se deve manter o primeiro para atualizar instalações existentes ou migrar ambos para o segundo. O repositório de desenvolvimento já está definido; GitHub Pages ainda não foi ativado. Não publique um source Cydia até que a identidade, as versões, o pacote e os índices tenham sido definidos e verificados.
+O Bundle ID herdado do app é `com.Trevir.Discord`, enquanto o ID Cydia proposto em `packaging/control` é `com.darkerzinn.discordclassic`; confirme se deve manter o primeiro para atualizar instalações existentes ou migrar ambos para o segundo. Não publique um source Cydia até que a identidade, as versões, o pacote e os índices tenham sido definidos e verificados.
 
 ## Créditos e licença
 
