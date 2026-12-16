@@ -10,6 +10,7 @@
 #import "DCGuild.h"
 #import "DCChannel.h"
 #import "DCTools.h"
+#import <Security/Security.h>
 
 @interface DCServerCommunicator()
 @property bool didRecieveHeartbeatResponse;
@@ -29,20 +30,63 @@
 
 @implementation DCServerCommunicator
 
++ (NSString *)loadSavedToken {
+	NSDictionary *query = @{
+		(__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
+		(__bridge id)kSecAttrService: @"org.discordclassic.user-token",
+		(__bridge id)kSecAttrAccount: @"discord-user-token",
+		(__bridge id)kSecReturnData: @YES,
+		(__bridge id)kSecMatchLimit: (__bridge id)kSecMatchLimitOne
+	};
+	CFTypeRef result = NULL;
+	OSStatus status = SecItemCopyMatching((__bridge CFDictionaryRef)query, &result);
+	if (status != errSecSuccess || result == NULL) return nil;
+	NSData *tokenData = CFBridgingRelease(result);
+	return [[NSString alloc] initWithData:tokenData encoding:NSUTF8StringEncoding];
+}
+
++ (BOOL)saveUserToken:(NSString *)token {
+	NSDictionary *query = @{
+		(__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
+		(__bridge id)kSecAttrService: @"org.discordclassic.user-token",
+		(__bridge id)kSecAttrAccount: @"discord-user-token"
+	};
+	if (token.length == 0) {
+		OSStatus deleteStatus = SecItemDelete((__bridge CFDictionaryRef)query);
+		return deleteStatus == errSecSuccess || deleteStatus == errSecItemNotFound;
+	}
+
+	NSData *tokenData = [token dataUsingEncoding:NSUTF8StringEncoding];
+	NSDictionary *update = @{(__bridge id)kSecValueData: tokenData};
+	OSStatus updateStatus = SecItemUpdate((__bridge CFDictionaryRef)query, (__bridge CFDictionaryRef)update);
+	if (updateStatus == errSecSuccess) return YES;
+	if (updateStatus != errSecItemNotFound) return NO;
+
+	NSMutableDictionary *item = [query mutableCopy];
+	item[(__bridge id)kSecValueData] = tokenData;
+	item[(__bridge id)kSecAttrAccessible] = (__bridge id)kSecAttrAccessibleWhenUnlockedThisDeviceOnly;
+	return SecItemAdd((__bridge CFDictionaryRef)item, NULL) == errSecSuccess;
+}
+
 UIActivityIndicatorView *spinner;
 
 + (DCServerCommunicator *)sharedInstance {
 	static DCServerCommunicator *sharedInstance = nil;
 	
 	if (sharedInstance == nil) {
-		//Initialize if a sharedInstance does not yet exist
-		sharedInstance = DCServerCommunicator.new;
-		sharedInstance.gatewayURL = @"wss://gateway.discord.gg/?encoding=json&v=9";
-		sharedInstance.token = [NSUserDefaults.standardUserDefaults stringForKey:@"token"];
+			//Initialize if a sharedInstance does not yet exist
+			sharedInstance = DCServerCommunicator.new;
+			sharedInstance.gatewayURL = @"wss://gateway.discord.gg/?encoding=json&v=9";
+			NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+			NSString *keychainToken = [self loadSavedToken];
+			NSString *legacyToken = [defaults stringForKey:@"token"];
+			sharedInstance.token = keychainToken.length ? keychainToken : legacyToken;
+			if (!keychainToken.length && legacyToken.length && [self saveUserToken:legacyToken])
+				[defaults removeObjectForKey:@"token"];
 		
 		
 		
-		sharedInstance.alertView = [UIAlertView.alloc initWithTitle:@"Connecting" message:@"\n" delegate:self cancelButtonTitle:@"Dismiss" otherButtonTitles:nil];
+		sharedInstance.alertView = [UIAlertView.alloc initWithTitle:@"Conectando" message:@"\n" delegate:self cancelButtonTitle:@"Fechar" otherButtonTitles:nil];
 		
 		/*UIActivityIndicatorView *spinner = [UIActivityIndicatorView.alloc initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge];
 		[spinner setCenter:CGPointMake(139.5, 57.5)];
@@ -189,7 +233,7 @@ UIActivityIndicatorView *spinner;
 						//Get user DMs and DM groups
 						//The user's DMs are treated like a guild, where the channels are different DM/groups
 						DCGuild* privateGuild = DCGuild.new;
-						privateGuild.name = @"Direct Messages";
+						privateGuild.name = @"Mensagens diretas";
                         privateGuild.icon = [UIImage imageNamed:@"DefaultAvatar0"];
 						privateGuild.channels = NSMutableArray.new;
 						
@@ -489,7 +533,7 @@ UIActivityIndicatorView *spinner;
 
 
 - (void)sendResume{
-	[self.alertView setTitle:@"Resuming"];
+	[self.alertView setTitle:@"Retomando conexão"];
 	self.didTryResume = true;
 	self.shouldResume = true;
 	[self startCommunicator];
@@ -508,12 +552,12 @@ UIActivityIndicatorView *spinner;
 	//if not, send immediately
 	if(self.identifyCooldown){
 		NSLog(@"No cooldown in effect. Authenticating...");
-		[self.alertView setTitle:@"Authenticating"];
+		[self.alertView setTitle:@"Conectando à conta"];
 		[self startCommunicator];
 	}else{
 		double timeRemaining = self.cooldownTimer.fireDate.timeIntervalSinceNow;
 		NSLog(@"Cooldown in effect. Time left %f", timeRemaining);
-		[self.alertView setTitle:@"Waiting for auth cooldown..."];
+		[self.alertView setTitle:@"Aguardando para reconectar…"];
 		[self performSelector:@selector(startCommunicator) withObject:nil afterDelay:timeRemaining + 1];
 	}
 	

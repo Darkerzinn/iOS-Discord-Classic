@@ -69,7 +69,7 @@
                             <outlet property="delegate" destination="sL2-AC-FA3" id="Y4q-4V-EUm"/>
                         </connections>
                     </tableView>
-                    <navigationItem key="navigationItem" title="Servers" id="SKw-g1-UXl">
+                    <navigationItem key="navigationItem" title="Servidores" id="SKw-g1-UXl">
                         <barButtonItem key="leftBarButtonItem" image="addbarglyph.png" id="w40-b6-HLE">
                             <connections>
                                 <action selector="joinGuildPrompt:" destination="sL2-AC-FA3" id="M2Q-46-doG"/>
@@ -99,11 +99,11 @@
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <color key="backgroundColor" cocoaTouchSystemColor="groupTableViewBackgroundColor"/>
                         <sections>
-                            <tableViewSection headerTitle="Welcome to Discord Classic!" footerTitle="In order to proceed" id="w1H-gf-jDC">
+                            <tableViewSection headerTitle="Bem-vindo ao Discord Classic" footerTitle="Para começar" id="w1H-gf-jDC">
                                 <cells/>
                             </tableViewSection>
                             <tableViewSection headerTitle="Token" id="rjG-ap-esH">
-                                <string key="footerTitle">Check that no extraneous quotation marks, spaces, or other characters are present in your token. You can email your token to your device or text it to yourself.</string>
+                                <string key="footerTitle">Cole o token sem espaços. Ele fica no Chaveiro deste dispositivo; nunca o envie por e-mail ou SMS nem o compartilhe. Este cliente é experimental e não oficial.</string>
                                 <cells>
                                     <tableViewCell contentMode="scaleToFill" selectionStyle="none" hidesAccessoryWhenEditing="NO" indentationLevel="1" indentationWidth="0.0" shouldIndentWhileEditing="NO" id="OlX-dT-XQh">
                                         <rect key="frame" x="0.0" y="122" width="320" height="46"/>
@@ -112,7 +112,7 @@
                                             <rect key="frame" x="10" y="1" width="300" height="43"/>
                                             <autoresizingMask key="autoresizingMask"/>
                                             <subviews>
-                                                <textField clipsSubviews="YES" contentMode="scaleToFill" contentHorizontalAlignment="left" contentVerticalAlignment="center" placeholder="Paste token" minimumFontSize="17" clearButtonMode="whileEditing" id="Zt4-z2-sPh">
+                                                <textField clipsSubviews="YES" contentMode="scaleToFill" contentHorizontalAlignment="left" contentVerticalAlignment="center" placeholder="Cole o token" minimumFontSize="17" clearButtonMode="whileEditing" id="Zt4-z2-sPh">
                                                     <rect key="frame" x="11" y="7" width="252" height="30"/>
                                                     <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES" flexibleMaxY="YES"/>
                                                     <color key="backgroundColor" red="0.96862745098039216" green="0.96862745098039216" blue="0.96862745098039216" alpha="1" colorSpace="calibratedRGB"/>
@@ -140,7 +140,7 @@
                                     </tableViewCell>
                                 </cells>
                             </tableViewSection>
-                            <tableViewSection footerTitle="People who've taken part in this project and utilities used for this project are listed here." id="udd-qH-hM7">
+                            <tableViewSection footerTitle="Créditos das pessoas e dos utilitários usados neste projeto." id="udd-qH-hM7">
                                 <cells>
                                     <tableViewCell contentMode="scaleToFill" selectionStyle="blue" accessoryType="disclosureIndicator" indentationWidth="10" textLabel="vmm-H9-f4G" style="IBUITableViewCellStyleDefault" id="Is3-Rc-SeZ">
                                         <rect key="frame" x="0.0" y="290" width="320" height="46"/>
@@ -149,7 +149,7 @@
                                             <rect key="frame" x="10" y="1" width="280" height="43"/>
                                             <autoresizingMask key="autoresizingMask"/>
                                             <subviews>
-                                                <label opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="left" text="About" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" id="vmm-H9-f4G">
+                                                <label opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="left" text="Sobre" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" id="vmm-H9-f4G">
                                                     <rect key="frame" x="10" y="0.0" width="260" height="43"/>
                                                     <autoresizingMask key="autoresizingMask"/>
                                                     <color key="backgroundColor" white="0.0" alpha="0.0" colorSpace="calibratedWhite"/>
@@ -175,7 +175,7 @@
                                             <rect key="frame" x="10" y="1" width="280" height="43"/>
                                             <autoresizingMask key="autoresizingMask"/>
                                             <subviews>
-                                                <label opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="left" text="Testchat" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" id="3G1-ET-AGm">
+                                                <label opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="left" text="Canal de teste" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" id="3G1-ET-AGm">
                                                     <rect key="frame" x="10" y="2" width="71" height="22"/>
                                                     <autoresizingMask key="autoresizingMask"/>
                                                     <color key="backgroundColor" white="0.0" alpha="0.0" colorSpace="calibratedWhite"/>
@@ -183,7 +183,7 @@
                                                     <color key="textColor" cocoaTouchSystemColor="darkTextColor"/>
                                                     <color key="highlightedColor" red="1" green="1" blue="1" alpha="1" colorSpace="calibratedRGB"/>
                                                 </label>
-                                                <label opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="left" text="Only relevant if youre a dev" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" id="Gc6-mu-gbq">
+                                                <label opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="left" text="Apenas para desenvolvimento" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" id="Gc6-mu-gbq">
                                                     <rect key="frame" x="10" y="24" width="171" height="17"/>
                                                     <autoresizingMask key="autoresizingMask"/>
                                                     <fontDescription key="fontDescription" name="Helvetica" family="Helvetica" pointSize="14"/>
@@ -205,8 +205,8 @@
                             <outlet property="delegate" destination="Y2n-LQ-P1S" id="zc4-tc-XnM"/>
                         </connections>
                     </tableView>
-                    <navigationItem key="navigationItem" title="Settings" id="p8A-x4-fml">
-                        <barButtonItem key="backBarButtonItem" title="Back" id="dL7-KM-PJ2"/>
+                    <navigationItem key="navigationItem" title="Ajustes" id="p8A-x4-fml">
+                        <barButtonItem key="backBarButtonItem" title="Voltar" id="dL7-KM-PJ2"/>
                     </navigationItem>
                     <connections>
                         <outlet property="tokenInputField" destination="Zt4-z2-sPh" id="jb8-r8-DKM"/>
@@ -592,7 +592,7 @@
                         </connections>
                     </tableView>
                     <navigationItem key="navigationItem" title="Channels" id="8HN-UR-APC">
-                        <barButtonItem key="backBarButtonItem" title="Servers" id="g0Z-SR-CoJ"/>
+                        <barButtonItem key="backBarButtonItem" title="Servidores" id="g0Z-SR-CoJ"/>
                         <barButtonItem key="rightBarButtonItem" image="Sidebar_glyph.png" id="F0u-iC-iX1">
                             <connections>
                                 <segue destination="MLE-tH-rqg" kind="push" identifier="Channels to RightSidebar" id="NpS-lb-wbg"/>

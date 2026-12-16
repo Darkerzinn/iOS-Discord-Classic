@@ -31,6 +31,7 @@
 @property bool didAuthenticate;
 
 + (DCServerCommunicator *)sharedInstance;
++ (BOOL)saveUserToken:(NSString *)token;
 - (void)startCommunicator;
 - (void)sendResume;
 - (void)reconnect;

@@ -22,18 +22,20 @@
 
 static dispatch_queue_t channel_event_queue;
 - (dispatch_queue_t)get_channel_event_queue {
-    if (channel_event_queue == nil) {
-        channel_event_queue = dispatch_queue_create([@"Discord::API::Channel::Event" UTF8String], DISPATCH_QUEUE_CONCURRENT);
-    }
-    return channel_event_queue;
+	static dispatch_once_t onceToken;
+	dispatch_once(&onceToken, ^{
+		channel_event_queue = dispatch_queue_create([@"Discord::API::Channel::Event" UTF8String], DISPATCH_QUEUE_CONCURRENT);
+	});
+	return channel_event_queue;
 }
 
 static dispatch_queue_t channel_send_queue;
 - (dispatch_queue_t)get_channel_send_queue {
-    if (channel_send_queue == nil) {
-        channel_send_queue = dispatch_queue_create([@"Discord::API::Channel::Send" UTF8String], DISPATCH_QUEUE_SERIAL);
-    }
-    return channel_send_queue;
+	static dispatch_once_t onceToken;
+	dispatch_once(&onceToken, ^{
+		channel_send_queue = dispatch_queue_create([@"Discord::API::Channel::Send" UTF8String], DISPATCH_QUEUE_SERIAL);
+	});
+	return channel_send_queue;
 }
 
 -(NSString *)description{
@@ -46,43 +48,74 @@ static dispatch_queue_t channel_send_queue;
         self.unread = (!self.muted && self.lastReadMessageId != (id)NSNull.null && [self.lastReadMessageId isKindOfClass:[NSString class]] && ![self.lastReadMessageId    isEqualToString:self.lastMessageId]);
         [self.parentGuild checkIfRead];
     } @catch(NSException* e) {}
-    });
+	});
 }
 
 
 
 - (void)sendMessage:(NSString*)message {
+	[self sendMessage:message completion:nil];
+}
+
+- (void)sendMessage:(NSString*)message completion:(DCChannelMessageCompletion)completion {
+	NSString *trimmedMessage = [message stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+	if (trimmedMessage.length == 0) {
+		if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(NO, @"A mensagem está vazia."); });
+		return;
+	}
+
+	NSString *token = DCServerCommunicator.sharedInstance.token;
+	if (token.length == 0 || self.snowflake.length == 0) {
+		if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(NO, @"Conecte-se novamente antes de enviar."); });
+		return;
+	}
+
+	NSString *content = [message emojizedString];
+	NSError *serializationError = nil;
+	NSData *body = [NSJSONSerialization dataWithJSONObject:@{@"content": content} options:0 error:&serializationError];
+	if (!body) {
+		NSString *errorText = serializationError.localizedDescription ?: @"Não foi possível preparar a mensagem.";
+		if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(NO, errorText); });
+		return;
+	}
+
 	dispatch_async([self get_channel_send_queue], ^{
 		NSURL* channelURL = [NSURL URLWithString: [NSString stringWithFormat:@"https://discord.com/api/v9/channels/%@/messages", self.snowflake]];
-		
 		NSMutableURLRequest *urlRequest=[NSMutableURLRequest requestWithURL:channelURL cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:10];
-        [urlRequest setValue:@"no-store" forHTTPHeaderField:@"Cache-Control"];
-        
-        NSString* escapedMessage = [[message mutableCopy] emojizedString];
-        
-        CFStringRef transform = CFSTR("Any-Hex/Java");
-        CFStringTransform((__bridge CFMutableStringRef)escapedMessage, NULL, transform, NO);
-		
-		NSString* messageString = [NSString stringWithFormat:@"{\"content\":\"%@\"}", escapedMessage];
-		
+		[urlRequest setValue:@"no-store" forHTTPHeaderField:@"Cache-Control"];
 		[urlRequest setHTTPMethod:@"POST"];
-		
-		[urlRequest setHTTPBody:[NSData dataWithBytes:[messageString UTF8String] length:[messageString length]]];
-		[urlRequest addValue:DCServerCommunicator.sharedInstance.token forHTTPHeaderField:@"Authorization"];
+		[urlRequest setHTTPBody:body];
+		[urlRequest addValue:token forHTTPHeaderField:@"Authorization"];
 		[urlRequest addValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-        
-		NSError *error = nil;
+		NSError *requestError = nil;
 		NSHTTPURLResponse *responseCode = nil;
-        dispatch_sync(dispatch_get_main_queue(), ^{
-            [UIApplication sharedApplication].networkActivityIndicatorVisible++;
-        });
-        [DCTools checkData:[NSURLConnection sendSynchronousRequest:urlRequest returningResponse:&responseCode error:&error] withError:error];
-        dispatch_sync(dispatch_get_main_queue(), ^{
-        if ([UIApplication sharedApplication].networkActivityIndicatorVisible > 0)
-            [UIApplication sharedApplication].networkActivityIndicatorVisible--;
+	        dispatch_sync(dispatch_get_main_queue(), ^{
+	            [UIApplication sharedApplication].networkActivityIndicatorVisible = YES;
+	        });
+		NSData *responseData = [NSURLConnection sendSynchronousRequest:urlRequest returningResponse:&responseCode error:&requestError];
+		NSString *failureMessage = nil;
+		if (requestError) {
+			failureMessage = requestError.localizedDescription ?: @"Falha de conexão ao enviar a mensagem.";
+		} else if (responseCode.statusCode < 200 || responseCode.statusCode >= 300) {
+			NSDictionary *errorJSON = nil;
+			if (responseData.length > 0) {
+				id parsed = [NSJSONSerialization JSONObjectWithData:responseData options:0 error:nil];
+				if ([parsed isKindOfClass:[NSDictionary class]]) errorJSON = parsed;
+			}
+			NSString *serverMessage = [errorJSON[@"message"] isKindOfClass:[NSString class]] ? errorJSON[@"message"] : nil;
+			failureMessage = serverMessage.length ? serverMessage : [NSString stringWithFormat:@"O servidor recusou a mensagem (HTTP %ld).", (long)responseCode.statusCode];
+		}
+	        dispatch_sync(dispatch_get_main_queue(), ^{
+	        if ([UIApplication sharedApplication].networkActivityIndicatorVisible > 0)
+	            [UIApplication sharedApplication].networkActivityIndicatorVisible--;
         else if ([UIApplication sharedApplication].networkActivityIndicatorVisible < 0)
-            [UIApplication sharedApplication].networkActivityIndicatorVisible = 0;
-        });
+	            [UIApplication sharedApplication].networkActivityIndicatorVisible = 0;
+	        });
+		if (completion) {
+			dispatch_async(dispatch_get_main_queue(), ^{
+				completion(failureMessage == nil, failureMessage);
+			});
+		}
 	});
 }
 
@@ -295,83 +328,87 @@ static dispatch_queue_t channel_send_queue;
 
 
 - (NSArray*)getMessages:(int)numberOfMessages beforeMessage:(DCMessage*)message{
-	
-    NSMutableArray* messages = NSMutableArray.new;
-	//Generate URL from args
-	NSMutableString* getChannelAddress = [[NSString stringWithFormat: @"https://discord.com/api/v9/channels/%@/messages?", self.snowflake] mutableCopy];
-	
-	if(numberOfMessages)
-		[getChannelAddress appendString:[NSString stringWithFormat:@"limit=%i", numberOfMessages]];
-	if(numberOfMessages && message)
-		[getChannelAddress appendString:@"&"];
-	if(message)
-		[getChannelAddress appendString:[NSString stringWithFormat:@"before=%@", message.snowflake]];
-    
-	NSMutableURLRequest *urlRequest = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:getChannelAddress] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:15];
-    [urlRequest setValue:@"no-store" forHTTPHeaderField:@"Cache-Control"];
-	
-	[urlRequest addValue:DCServerCommunicator.sharedInstance.token forHTTPHeaderField:@"Authorization"];
-	[urlRequest addValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-	
-	NSError *error = nil;
+    NSString *token = DCServerCommunicator.sharedInstance.token;
+    if (token.length == 0 || self.snowflake.length == 0) {
+        [DCTools alert:@"Não foi possível carregar" withMessage:@"Conecte-se novamente antes de abrir o histórico."];
+        return nil;
+    }
+
+    NSMutableArray *messages = NSMutableArray.new;
+    NSMutableString *address = [[NSString stringWithFormat:@"https://discord.com/api/v9/channels/%@/messages?", self.snowflake] mutableCopy];
+    if (numberOfMessages) [address appendString:[NSString stringWithFormat:@"limit=%i", numberOfMessages]];
+    if (numberOfMessages && message) [address appendString:@"&"];
+    if (message) [address appendString:[NSString stringWithFormat:@"before=%@", message.snowflake]];
+
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:address] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:15];
+    [request setValue:@"no-store" forHTTPHeaderField:@"Cache-Control"];
+    [request addValue:token forHTTPHeaderField:@"Authorization"];
+    [request addValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+
+    NSError *requestError = nil;
     NSHTTPURLResponse *responseCode = nil;
-        dispatch_sync(dispatch_get_main_queue(), ^{
-            [UIApplication sharedApplication].networkActivityIndicatorVisible++;
-        });
-        NSData *response = [DCTools checkData:[NSURLConnection sendSynchronousRequest:urlRequest returningResponse:&responseCode error:&error] withError:error];
-        dispatch_sync(dispatch_get_main_queue(), ^{
-        if ([UIApplication sharedApplication].networkActivityIndicatorVisible > 0)
-            [UIApplication sharedApplication].networkActivityIndicatorVisible--;
-        else if ([UIApplication sharedApplication].networkActivityIndicatorVisible < 0)
-            [UIApplication sharedApplication].networkActivityIndicatorVisible = 0;
-        });
-        if(response){
-            dispatch_sync(dispatch_get_main_queue(), ^{
-            NSError *error = nil;
-            NSArray* parsedResponse = [NSJSONSerialization JSONObjectWithData:response options:0 error:&error];
-		
-            if(parsedResponse.count > 0)
-                for(NSDictionary* jsonMessage in parsedResponse)
-                    [messages insertObject:[DCTools convertJsonMessage:jsonMessage] atIndex:0];
-		
-            for (int i=0; i < messages.count; i++)
-            {
-                DCMessage* prevMessage;
-                if (i==0)
-                    prevMessage = message;
-                else
-                    prevMessage = [messages objectAtIndex:i-1];
-                DCMessage* currentMessage = [messages objectAtIndex:i];
-                if (prevMessage != nil) {
-                    NSDateComponents* curComponents = [[NSCalendar currentCalendar] components:kCFCalendarUnitHour | kCFCalendarUnitDay | kCFCalendarUnitMonth | kCFCalendarUnitYear fromDate:currentMessage.timestamp];
-                    NSDateComponents* prevComponents = [[NSCalendar currentCalendar] components:kCFCalendarUnitHour | kCFCalendarUnitDay | kCFCalendarUnitMonth | kCFCalendarUnitYear fromDate:prevMessage.timestamp];
-               
-                    if (prevMessage.author.snowflake == currentMessage.author.snowflake
-                        && ([currentMessage.timestamp timeIntervalSince1970] - [prevMessage.timestamp timeIntervalSince1970] < 420)
-                        && curComponents.day == prevComponents.day
-                        && curComponents.month == prevComponents.month
-                        && curComponents.year == prevComponents.year) {
-                        currentMessage.isGrouped = currentMessage.referencedMessage == nil;
-                   
-                        if (currentMessage.isGrouped) {
-                            float contentWidth = UIScreen.mainScreen.bounds.size.width - 63;
-                            CGSize authorNameSize = [currentMessage.author.globalName sizeWithFont:[UIFont boldSystemFontOfSize:15] constrainedToSize:CGSizeMake(contentWidth, MAXFLOAT) lineBreakMode:UILineBreakModeWordWrap];
-                       
-                            currentMessage.contentHeight -= authorNameSize.height + 4;
-                        }
-                    }
+    dispatch_sync(dispatch_get_main_queue(), ^{
+        [UIApplication sharedApplication].networkActivityIndicatorVisible = YES;
+    });
+    NSData *response = [NSURLConnection sendSynchronousRequest:request returningResponse:&responseCode error:&requestError];
+    dispatch_sync(dispatch_get_main_queue(), ^{
+        [UIApplication sharedApplication].networkActivityIndicatorVisible = NO;
+    });
+    if (!response) {
+        [DCTools alert:requestError.localizedDescription ?: @"Falha ao carregar mensagens" withMessage:requestError.localizedRecoverySuggestion ?: @"Confira sua conexão e tente novamente."];
+        return nil;
+    }
+    if (![responseCode isKindOfClass:NSHTTPURLResponse.class] || responseCode.statusCode < 200 || responseCode.statusCode >= 300) {
+        id errorJSON = [NSJSONSerialization JSONObjectWithData:response options:0 error:nil];
+        NSString *serverMessage = [errorJSON isKindOfClass:NSDictionary.class] && [errorJSON[@"message"] isKindOfClass:NSString.class] ? errorJSON[@"message"] : nil;
+        NSInteger statusCode = [responseCode isKindOfClass:NSHTTPURLResponse.class] ? responseCode.statusCode : 0;
+        [DCTools alert:@"Falha ao carregar mensagens" withMessage:serverMessage ?: [NSString stringWithFormat:@"O servidor respondeu com HTTP %ld.", (long)statusCode]];
+        return nil;
+    }
+
+    __block BOOL parsedAsArray = NO;
+    __block NSString *parseErrorMessage = nil;
+    dispatch_sync(dispatch_get_main_queue(), ^{
+        NSError *parseError = nil;
+        id parsed = [NSJSONSerialization JSONObjectWithData:response options:0 error:&parseError];
+        if (![parsed isKindOfClass:NSArray.class]) {
+            parseErrorMessage = parseError.localizedDescription;
+            return;
+        }
+		parsedAsArray = YES;
+		for (id jsonMessage in (NSArray *)parsed) {
+			if ([jsonMessage isKindOfClass:NSDictionary.class]) {
+				DCMessage *convertedMessage = [DCTools convertJsonMessage:jsonMessage];
+				if (convertedMessage) [messages insertObject:convertedMessage atIndex:0];
+			}
+		}
+
+        for (NSUInteger i = 0; i < messages.count; i++) {
+            DCMessage *previousMessage = i == 0 ? message : messages[i - 1];
+            DCMessage *currentMessage = messages[i];
+            NSString *previousAuthorId = previousMessage.author.snowflake;
+            NSString *currentAuthorId = currentMessage.author.snowflake;
+            if (previousAuthorId.length == 0 || ![previousAuthorId isEqualToString:currentAuthorId] || !previousMessage.timestamp || !currentMessage.timestamp) continue;
+
+            NSDateComponents *currentDate = [[NSCalendar currentCalendar] components:kCFCalendarUnitHour | kCFCalendarUnitDay | kCFCalendarUnitMonth | kCFCalendarUnitYear fromDate:currentMessage.timestamp];
+            NSDateComponents *previousDate = [[NSCalendar currentCalendar] components:kCFCalendarUnitHour | kCFCalendarUnitDay | kCFCalendarUnitMonth | kCFCalendarUnitYear fromDate:previousMessage.timestamp];
+            NSTimeInterval messageGap = [currentMessage.timestamp timeIntervalSinceDate:previousMessage.timestamp];
+            if (messageGap < 0) messageGap = -messageGap;
+            if (messageGap < 420 && currentDate.day == previousDate.day && currentDate.month == previousDate.month && currentDate.year == previousDate.year) {
+                currentMessage.isGrouped = currentMessage.referencedMessage == nil;
+                if (currentMessage.isGrouped) {
+                    CGFloat contentWidth = UIScreen.mainScreen.bounds.size.width - 63;
+                    CGSize authorNameSize = [currentMessage.author.globalName sizeWithFont:[UIFont boldSystemFontOfSize:15] constrainedToSize:CGSizeMake(contentWidth, MAXFLOAT) lineBreakMode:UILineBreakModeWordWrap];
+                    currentMessage.contentHeight -= authorNameSize.height + 4;
                 }
             }
-            });
-            
-            if(messages.count > 0)
-                return messages;
-            
-            [DCTools alert:@"No messages!" withMessage:@"No further messages could be found"];
+        }
+    });
+    if (!parsedAsArray) {
+        [DCTools alert:@"Resposta inválida" withMessage:parseErrorMessage ?: @"O histórico retornou um formato inesperado."];
+        return nil;
     }
-    
-	return nil;
+    return messages;
 }
-
 
 @end

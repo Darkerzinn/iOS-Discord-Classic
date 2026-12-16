@@ -16,6 +16,11 @@
 
 - (void)viewDidLoad{
 	[super viewDidLoad];
+	self.view.backgroundColor = [UIColor colorWithRed:32.0/255.0 green:34.0/255.0 blue:37.0/255.0 alpha:1.0];
+	self.tableView.backgroundColor = self.view.backgroundColor;
+	self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+	self.tableView.indicatorStyle = UIScrollViewIndicatorStyleWhite;
+	self.tableView.rowHeight = 58.0;
 	
 	//Go to settings if no token is set
 	if(!DCServerCommunicator.sharedInstance.token.length)
@@ -31,12 +36,22 @@
 
 - (void)handleReady {
 	//Refresh tableView data on READY notification
-    dispatch_async(dispatch_get_main_queue(), ^{
-        [self.tableView reloadData];
+	    dispatch_async(dispatch_get_main_queue(), ^{
+	        NSArray *guilds = DCServerCommunicator.sharedInstance.guilds;
+	        if ([guilds isKindOfClass:NSArray.class]) {
+	            NSArray *sortedGuilds = [guilds sortedArrayUsingComparator:^NSComparisonResult(DCGuild *firstGuild, DCGuild *secondGuild) {
+	                BOOL firstIsDM = [firstGuild.name isEqualToString:@"Mensagens diretas"];
+	                BOOL secondIsDM = [secondGuild.name isEqualToString:@"Mensagens diretas"];
+	                if (firstIsDM != secondIsDM) return firstIsDM ? NSOrderedAscending : NSOrderedDescending;
+	                return [(firstGuild.name ?: @"") localizedCaseInsensitiveCompare:(secondGuild.name ?: @"")];
+	            }];
+	            DCServerCommunicator.sharedInstance.guilds = [sortedGuilds mutableCopy];
+	        }
+	        [self.tableView reloadData];
         
         if(VERSION_MIN(@"6.0") && !self.refreshControl){
             self.refreshControl = UIRefreshControl.new;
-            self.refreshControl.attributedTitle = [[NSAttributedString alloc] initWithString:@"Reauthenticate"];
+	            self.refreshControl.attributedTitle = [[NSAttributedString alloc] initWithString:@"Reconectar"];
             
             [self.tableView addSubview:self.refreshControl];
             
@@ -48,16 +63,8 @@
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath{
 	UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"Guild Cell"];
-	
-    //Sorts guilds alphabetically, Note that this code may not yield the best results, and should be modified in the future. It can crash the app sometimes.
-	DCServerCommunicator.sharedInstance.guilds = [[DCServerCommunicator.sharedInstance.guilds sortedArrayUsingComparator:^NSComparisonResult(id a, id b) {
-		NSString *first = [(DCGuild*)a name];
-		NSString *second = [(DCGuild*)b name];
-		if([first compare:@"Direct Messages"] == 0) return false; // DMs at the top
-		return [first compare:second];
-	}] mutableCopy];
 
-	DCGuild* guildAtRowIndex = [DCServerCommunicator.sharedInstance.guilds objectAtIndex:indexPath.row];
+		DCGuild* guildAtRowIndex = [DCServerCommunicator.sharedInstance.guilds objectAtIndex:indexPath.row];
     
 	//Show blue indicator if guild has any unread messages
 	if(guildAtRowIndex.unread)
@@ -65,9 +72,17 @@
 	else
 		[cell setAccessoryType:UITableViewCellAccessoryDisclosureIndicator];
 	
-	//Guild name and icon
-	[cell.textLabel setText:guildAtRowIndex.name];
-	[cell.imageView setImage:guildAtRowIndex.icon];
+		//Guild name and icon
+		[cell.textLabel setText:guildAtRowIndex.name];
+	cell.backgroundColor = [UIColor colorWithRed:32.0/255.0 green:34.0/255.0 blue:37.0/255.0 alpha:1.0];
+	cell.contentView.backgroundColor = cell.backgroundColor;
+	cell.textLabel.textColor = [UIColor colorWithWhite:0.94 alpha:1.0];
+	cell.textLabel.font = [UIFont boldSystemFontOfSize:16.0];
+	cell.tintColor = [UIColor colorWithRed:88.0/255.0 green:101.0/255.0 blue:242.0/255.0 alpha:1.0];
+	UIView *selectionView = [[UIView alloc] initWithFrame:cell.bounds];
+	selectionView.backgroundColor = [UIColor colorWithRed:48.0/255.0 green:51.0/255.0 blue:60.0/255.0 alpha:1.0];
+	cell.selectedBackgroundView = selectionView;
+		[cell.imageView setImage:guildAtRowIndex.icon];
     cell.imageView.contentMode = UIViewContentModeScaleAspectFill;
     cell.imageView.clipsToBounds = YES;
     
@@ -106,7 +121,7 @@
 			channelListViewController.selectedGuild = DCServerCommunicator.sharedInstance.selectedGuild;
             
             // sort DMs by most recent
-            if ([channelListViewController.navigationItem.title isEqualToString:@"Direct Messages"]) {
+            if ([channelListViewController.navigationItem.title isEqualToString:@"Mensagens diretas"]) {
                 // Sort the DMs list by most recent...
                 NSSortDescriptor *sortDescriptor = [NSSortDescriptor sortDescriptorWithKey:@"lastMessageId" ascending:NO selector:@selector(localizedStandardCompare:)];
                 [channelListViewController.selectedGuild.channels sortUsingDescriptors:@[sortDescriptor]];
@@ -116,11 +131,11 @@
 }
 
 - (IBAction)joinGuildPrompt:(id)sender{
-	UIAlertView *joinPrompt = [[UIAlertView alloc] initWithTitle:@"Enter invite code"
-																											 message:nil
-																											delegate:self
-																						 cancelButtonTitle:@"Cancel"
-																						 otherButtonTitles:@"Join", nil];
+	UIAlertView *joinPrompt = [[UIAlertView alloc] initWithTitle:@"Código de convite"
+																 message:nil
+																delegate:self
+													 cancelButtonTitle:@"Cancelar"
+													 otherButtonTitles:@"Entrar", nil];
 	
 	[joinPrompt setAlertViewStyle:UIAlertViewStylePlainTextInput];
 	[joinPrompt setDelegate:self];
@@ -128,7 +143,7 @@
 }
 
 - (void)alertView:(UIAlertView *)alertView clickedButtonAtIndex:(NSInteger)buttonIndex{
-	if([[alertView buttonTitleAtIndex:buttonIndex] isEqualToString:@"Join"])
+	if ([[alertView buttonTitleAtIndex:buttonIndex] isEqualToString:@"Entrar"])
 		[DCTools joinGuild:[alertView textFieldAtIndex:0].text];
 }
 

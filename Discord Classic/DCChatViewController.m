@@ -23,6 +23,15 @@
 @property int numberOfMessagesLoaded;
 @property UIImage* selectedImage;
 @property UIRefreshControl *refreshControl;
+@property BOOL isSendingMessage;
+@property BOOL isLoadingMessages;
+@property NSUInteger messageLoadGeneration;
+@property BOOL hasPendingMessageLoad;
+@property int pendingMessageLoadCount;
+@property DCMessage *pendingMessageBefore;
+@property DCChannel *pendingMessageChannel;
+@property NSUInteger pendingMessageGeneration;
+- (BOOL)isNotificationForSelectedChannel:(NSNotification *)notification;
 @end
 
 @implementation DCChatViewController
@@ -31,9 +40,10 @@ int lastTimeInterval = 0; // for typing indicator
 
 static dispatch_queue_t chat_messages_queue;
 - (dispatch_queue_t)get_chat_messages_queue {
-    if (chat_messages_queue == nil) {
-        chat_messages_queue = dispatch_queue_create([@"Discord::API::Chat::Messages" UTF8String], DISPATCH_QUEUE_CONCURRENT);
-    }
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        chat_messages_queue = dispatch_queue_create([@"Discord::API::Chat::Messages" UTF8String], DISPATCH_QUEUE_SERIAL);
+    });
     return chat_messages_queue;
 }
 
@@ -59,24 +69,43 @@ static dispatch_queue_t chat_messages_queue;
 	
 	[NSNotificationCenter.defaultCenter addObserver:self selector:@selector(keyboardWillHide:) name:UIKeyboardWillHideNotification object:nil];
 	
-    UIImage *buttonbackgroundImage = [UIImage imageNamed:@"ToolbarBG"];
+	    UIColor *chatBackground = [UIColor colorWithRed:32.0/255.0 green:34.0/255.0 blue:37.0/255.0 alpha:1.0];
+	    UIColor *composerBackground = [UIColor colorWithRed:43.0/255.0 green:45.0/255.0 blue:49.0/255.0 alpha:1.0];
+	    UIColor *accentColor = [UIColor colorWithRed:88.0/255.0 green:101.0/255.0 blue:242.0/255.0 alpha:1.0];
+	    self.view.backgroundColor = chatBackground;
+	    self.chatTableView.backgroundColor = chatBackground;
+	    self.chatTableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+	    self.chatTableView.indicatorStyle = UIScrollViewIndicatorStyleWhite;
+	    self.toolbar.barTintColor = composerBackground;
+	    self.toolbar.tintColor = accentColor;
+	    self.toolbar.translucent = NO;
+	    [self.toolbar setBackgroundImage:nil forToolbarPosition:UIToolbarPositionAny barMetrics:UIBarMetricsDefault];
+	    self.inputField.backgroundColor = composerBackground;
+	    self.inputField.textColor = [UIColor colorWithWhite:0.96 alpha:1.0];
+	    self.inputField.font = [UIFont systemFontOfSize:15.0];
+	    self.inputField.keyboardAppearance = UIKeyboardAppearanceDark;
+	    self.inputField.layer.cornerRadius = 8.0f;
+	    self.inputField.layer.borderColor = [UIColor colorWithWhite:0.30 alpha:1.0].CGColor;
+	    self.inputField.layer.borderWidth = 1.0f;
+	    self.inputField.clipsToBounds = YES;
+	    self.inputFieldPlaceholder.textColor = [UIColor colorWithWhite:0.62 alpha:1.0];
+	    self.insetShadow.hidden = YES;
+	    [self.chatTableView registerNib:[UINib nibWithNibName:@"DCChatGroupedTableCell" bundle:nil] forCellReuseIdentifier:@"Grouped Message Cell"];
+	    [self.chatTableView registerNib:[UINib nibWithNibName:@"DCChatTableCell" bundle:nil] forCellReuseIdentifier:@"Message Cell"];
+	    [self.chatTableView registerNib:[UINib nibWithNibName:@"DCChatReplyTableCell" bundle:nil] forCellReuseIdentifier:@"Reply Message Cell"];
+
+		lastTimeInterval = 0;
+
+	[self.inputField setDelegate:self];
+	self.inputFieldPlaceholder.text = [NSString stringWithFormat:@"Mensagem %@", self.navigationItem.title];
+	self.inputFieldPlaceholder.hidden = NO;
+	if (VERSION_MIN(@"6.0") && !self.refreshControl) {
+		self.refreshControl = UIRefreshControl.new;
+		self.refreshControl.attributedTitle = [[NSAttributedString alloc] initWithString:@"Mensagens anteriores"];
+		[self.chatTableView addSubview:self.refreshControl];
+		[self.refreshControl addTarget:self action:@selector(get50MoreMessages:) forControlEvents:UIControlEventValueChanged];
+	}
     
-    [self.toolbar setBackgroundImage:buttonbackgroundImage forToolbarPosition:UIToolbarPositionAny barMetrics:UIBarMetricsDefault];
-    
-	lastTimeInterval = 0;
-    
-    [self.inputField setDelegate:self];
-    self.inputFieldPlaceholder.text = [NSString stringWithFormat:@"Message %@", self.navigationItem.title];
-    self.inputFieldPlaceholder.hidden = NO;
-    
-    [[self.insetShadow layer] setMasksToBounds:YES];
-    [[self.insetShadow layer] setCornerRadius:16.0f];
-    [[self.insetShadow layer] setBorderColor:[UIColor darkGrayColor].CGColor];
-    [[self.insetShadow layer] setBorderWidth:1.0f];
-    [[self.insetShadow layer] setShadowColor:[UIColor blackColor].CGColor];
-    [[self.insetShadow layer] setShadowOffset:CGSizeMake(0, 0)];
-    [[self.insetShadow layer] setShadowOpacity:1];
-    [[self.insetShadow layer] setShadowRadius:4.0];
 }
 
 - (BOOL) textViewShouldBeginEditing:(UITextView *)textView {
@@ -106,30 +135,52 @@ static dispatch_queue_t chat_messages_queue;
     });
 }
 
-- (void)handleReady {
-	
-	if(DCServerCommunicator.sharedInstance.selectedChannel){
-		self.messages = NSMutableArray.new;
-	
-		[self getMessages:50 beforeMessage:nil];
+- (BOOL)isNotificationForSelectedChannel:(NSNotification *)notification {
+	id channelId = notification.userInfo[@"channel_id"];
+	NSString *selectedChannelId = DCServerCommunicator.sharedInstance.selectedChannel.snowflake;
+		if (![channelId isKindOfClass:NSString.class] || selectedChannelId.length == 0) return NO;
+		return [channelId isEqualToString:selectedChannelId];
 	}
-	
-    if(VERSION_MIN(@"6.0") && self.refreshControl)
-        [self.refreshControl endRefreshing];
+
+- (void)handleReady {
+	if (![NSThread isMainThread]) {
+		dispatch_async(dispatch_get_main_queue(), ^{ [self handleReady]; });
+		return;
+	}
+
+	self.messageLoadGeneration += 1;
+	self.hasPendingMessageLoad = NO;
+	self.pendingMessageBefore = nil;
+	self.pendingMessageChannel = nil;
+	if (DCServerCommunicator.sharedInstance.selectedChannel) {
+		self.messages = NSMutableArray.new;
+		[self getMessages:50 beforeMessage:nil];
+	} else if (VERSION_MIN(@"6.0") && self.refreshControl) {
+		[self.refreshControl endRefreshing];
+	}
 }
 
 
 - (void)handleMessageCreate:(NSNotification*)notification {
+	if (![NSThread isMainThread]) {
+		dispatch_async(dispatch_get_main_queue(), ^{ [self handleMessageCreate:notification]; });
+		return;
+	}
+	if (![self isNotificationForSelectedChannel:notification]) return;
+	if (!self.messages) self.messages = NSMutableArray.new;
     //dispatch_async(dispatch_get_main_queue(), ^{
     DCMessage* newMessage = [DCTools convertJsonMessage:notification.userInfo];
+	if (newMessage.snowflake.length == 0 || !newMessage.timestamp) return;
+	for (DCMessage *existingMessage in self.messages)
+		if ([existingMessage.snowflake isEqualToString:newMessage.snowflake]) return;
 	
     if (self.messages.count > 0) {
         DCMessage* prevMessage = [self.messages objectAtIndex:self.messages.count - 1];
-        if (prevMessage != nil) {
+        if (prevMessage != nil && prevMessage.timestamp && newMessage.timestamp && prevMessage.author.snowflake.length > 0) {
             NSDateComponents* curComponents = [[NSCalendar currentCalendar] components:kCFCalendarUnitHour | kCFCalendarUnitDay | kCFCalendarUnitMonth | kCFCalendarUnitYear fromDate:newMessage.timestamp];
             NSDateComponents* prevComponents = [[NSCalendar currentCalendar] components:kCFCalendarUnitHour | kCFCalendarUnitDay | kCFCalendarUnitMonth | kCFCalendarUnitYear fromDate:prevMessage.timestamp];
             
-            if (prevMessage.author.snowflake == newMessage.author.snowflake
+            if ([prevMessage.author.snowflake isEqualToString:newMessage.author.snowflake]
                 && ([newMessage.timestamp timeIntervalSince1970] - [prevMessage.timestamp timeIntervalSince1970] < 420)
                 && curComponents.day == prevComponents.day
                 && curComponents.month == prevComponents.month
@@ -155,11 +206,19 @@ static dispatch_queue_t chat_messages_queue;
 }
 
 - (void)handleMessageEdit:(NSNotification*)notification {
+	if (![NSThread isMainThread]) {
+		dispatch_async(dispatch_get_main_queue(), ^{ [self handleMessageEdit:notification]; });
+		return;
+	}
+	if (![self isNotificationForSelectedChannel:notification]) return;
+	if (self.messages.count == 0) return;
 	DCMessage *compareMessage = DCMessage.new;
 	compareMessage.snowflake = [notification.userInfo valueForKey:@"id"];
-    // this makes no sense but it works??
-    compareMessage = [self.messages objectAtIndex:[self.messages indexOfObject:compareMessage]];
-    DCMessage* newMessage = [DCTools convertJsonMessage:notification.userInfo];
+	NSUInteger messageIndex = [self.messages indexOfObject:compareMessage];
+	if (messageIndex == NSNotFound) return;
+	compareMessage = [self.messages objectAtIndex:messageIndex];
+	DCMessage* newMessage = [DCTools convertJsonMessage:notification.userInfo];
+	if (!newMessage) return;
     
     // fix any potential missing fields from a partial response
     if (newMessage.author == nil || newMessage.author == [NSNull null]) {
@@ -172,17 +231,17 @@ static dispatch_queue_t chat_messages_queue;
         newMessage.attachments = compareMessage.attachments;
     newMessage.timestamp = compareMessage.timestamp;
     if (newMessage.editedTimestamp == nil || newMessage.editedTimestamp == [NSNull null])
-        newMessage.editedTimestamp = compareMessage.editedTimestamp;
-    newMessage.prettyTimestamp = compareMessage.prettyTimestamp;
-    newMessage.referencedMessage = compareMessage.referencedMessage;
-	
-    if (self.messages.count > 0) {
-        DCMessage* prevMessage = [self.messages objectAtIndex:[self.messages indexOfObject:compareMessage]-1];
-        if (prevMessage != nil) {
-            NSDateComponents* curComponents = [[NSCalendar currentCalendar] components:kCFCalendarUnitHour | kCFCalendarUnitDay | kCFCalendarUnitMonth | kCFCalendarUnitYear fromDate:newMessage.timestamp];
+	newMessage.editedTimestamp = compareMessage.editedTimestamp;
+	newMessage.prettyTimestamp = compareMessage.prettyTimestamp;
+	newMessage.referencedMessage = compareMessage.referencedMessage;
+
+	if (messageIndex > 0) {
+		DCMessage* prevMessage = [self.messages objectAtIndex:messageIndex-1];
+		if (prevMessage != nil && newMessage.timestamp && prevMessage.timestamp) {
+			NSDateComponents* curComponents = [[NSCalendar currentCalendar] components:kCFCalendarUnitHour | kCFCalendarUnitDay | kCFCalendarUnitMonth | kCFCalendarUnitYear fromDate:newMessage.timestamp];
             NSDateComponents* prevComponents = [[NSCalendar currentCalendar] components:kCFCalendarUnitHour | kCFCalendarUnitDay | kCFCalendarUnitMonth | kCFCalendarUnitYear fromDate:prevMessage.timestamp];
             
-            if (prevMessage.author.snowflake == newMessage.author.snowflake
+            if ([prevMessage.author.snowflake isEqualToString:newMessage.author.snowflake]
                 && ([newMessage.timestamp timeIntervalSince1970] - [prevMessage.timestamp timeIntervalSince1970] < 420)
                 && curComponents.day == prevComponents.day
                 && curComponents.month == prevComponents.month
@@ -201,7 +260,7 @@ static dispatch_queue_t chat_messages_queue;
     
     //[self.messages addObject:newMessage];
     
-    [self.messages replaceObjectAtIndex:[self.messages indexOfObject:compareMessage] withObject:newMessage];
+	[self.messages replaceObjectAtIndex:messageIndex withObject:newMessage];
     
     dispatch_async(dispatch_get_main_queue(), ^{
         [self.chatTableView reloadData];
@@ -210,22 +269,28 @@ static dispatch_queue_t chat_messages_queue;
 }
 
 - (void)handleMessageDelete:(NSNotification*)notification {
+	if (![NSThread isMainThread]) {
+		dispatch_async(dispatch_get_main_queue(), ^{ [self handleMessageDelete:notification]; });
+		return;
+	}
+	if (![self isNotificationForSelectedChannel:notification]) return;
+	if (self.messages.count == 0) return;
 	DCMessage *compareMessage = DCMessage.new;
 	compareMessage.snowflake = [notification.userInfo valueForKey:@"id"];
-    
-    NSUInteger index = [self.messages indexOfObject:compareMessage];
-    index++;
-    
-    if (index < self.messages.count) {
-        DCMessage* newMessage = [self.messages objectAtIndex:index];
-        
-        if (newMessage != nil) {
-            DCMessage* prevMessage = [self.messages objectAtIndex:index-2];
-            if (prevMessage != nil) {
+	NSUInteger deletedIndex = [self.messages indexOfObject:compareMessage];
+	if (deletedIndex == NSNotFound) return;
+	NSUInteger index = deletedIndex + 1;
+
+	if (index < self.messages.count) {
+		DCMessage* newMessage = [self.messages objectAtIndex:index];
+
+		if (newMessage != nil) {
+			DCMessage* prevMessage = (deletedIndex > 0) ? [self.messages objectAtIndex:deletedIndex-1] : nil;
+			if (prevMessage != nil && newMessage.timestamp && prevMessage.timestamp) {
                 NSDateComponents* curComponents = [[NSCalendar currentCalendar] components:kCFCalendarUnitHour | kCFCalendarUnitDay | kCFCalendarUnitMonth | kCFCalendarUnitYear fromDate:newMessage.timestamp];
                 NSDateComponents* prevComponents = [[NSCalendar currentCalendar] components:kCFCalendarUnitHour | kCFCalendarUnitDay | kCFCalendarUnitMonth | kCFCalendarUnitYear fromDate:prevMessage.timestamp];
                 
-                if (prevMessage.author.snowflake == newMessage.author.snowflake
+                if (newMessage.timestamp && prevMessage.timestamp && prevMessage.author.snowflake.length > 0 && [prevMessage.author.snowflake isEqualToString:newMessage.author.snowflake]
                     && ([newMessage.timestamp timeIntervalSince1970] - [prevMessage.timestamp timeIntervalSince1970] < 420)
                     && curComponents.day == prevComponents.day
                     && curComponents.month == prevComponents.month
@@ -239,14 +304,19 @@ static dispatch_queue_t chat_messages_queue;
                         
                         newMessage.contentHeight -= authorNameSize.height + 4;
                     }
-                } else if (newMessage.isGrouped) {
-                    newMessage.isGrouped = false;
-                    float contentWidth = UIScreen.mainScreen.bounds.size.width - 63;
-                    CGSize authorNameSize = [newMessage.author.globalName sizeWithFont:[UIFont boldSystemFontOfSize:15] constrainedToSize:CGSizeMake(contentWidth, MAXFLOAT) lineBreakMode:UILineBreakModeWordWrap];
-                    newMessage.contentHeight += authorNameSize.height + 4;
-                }
-            }
-        }
+				} else if (newMessage.isGrouped) {
+					newMessage.isGrouped = false;
+					float contentWidth = UIScreen.mainScreen.bounds.size.width - 63;
+					CGSize authorNameSize = [newMessage.author.globalName sizeWithFont:[UIFont boldSystemFontOfSize:15] constrainedToSize:CGSizeMake(contentWidth, MAXFLOAT) lineBreakMode:UILineBreakModeWordWrap];
+					newMessage.contentHeight += authorNameSize.height + 4;
+				}
+			} else if (newMessage.isGrouped) {
+				newMessage.isGrouped = NO;
+				float contentWidth = UIScreen.mainScreen.bounds.size.width - 63;
+				CGSize authorNameSize = [newMessage.author.globalName sizeWithFont:[UIFont boldSystemFontOfSize:15] constrainedToSize:CGSizeMake(contentWidth, MAXFLOAT) lineBreakMode:UILineBreakModeWordWrap];
+				newMessage.contentHeight += authorNameSize.height + 4;
+			}
+		}
     }
     
 	[self.messages removeObject:compareMessage];
@@ -258,43 +328,69 @@ static dispatch_queue_t chat_messages_queue;
 
 
 - (void)getMessages:(int)numberOfMessages beforeMessage:(DCMessage*)message{
-    dispatch_async([self get_chat_messages_queue], ^{
-	NSArray* newMessages = [DCServerCommunicator.sharedInstance.selectedChannel getMessages:numberOfMessages beforeMessage:message];
-	
-	if(newMessages){
-		NSRange range = NSMakeRange(0, [newMessages count]);
-		NSIndexSet *indexSet = [NSIndexSet indexSetWithIndexesInRange:range];
-		[self.messages insertObjects:newMessages atIndexes:indexSet];
-		
-        dispatch_sync(dispatch_get_main_queue(), ^{
-            [self.chatTableView reloadData];
-        });
-        dispatch_async(dispatch_get_main_queue(), ^{
-			int scrollOffset = -self.chatTableView.height;
-			for(DCMessage* newMessage in newMessages)
-				scrollOffset += newMessage.contentHeight + (newMessage.attachmentCount * 224) + (newMessage.attachmentCount > 0 ? 11 : 0);
-			
-			[self.chatTableView setContentOffset:CGPointMake(0, scrollOffset) animated:NO];
-            
-            if (VERSION_MIN(@"6.0") && [newMessages count] > 0 && !self.refreshControl) {
-                self.refreshControl = UIRefreshControl.new;
-                self.refreshControl.attributedTitle = [[NSAttributedString alloc] initWithString:@"Earlier messages"];
-                
-                [self.chatTableView addSubview:self.refreshControl];
-                
-                [self.refreshControl addTarget:self action:@selector(get50MoreMessages:) forControlEvents:UIControlEventValueChanged];
-                
-                self.refreshControl.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin|UIViewAutoresizingFlexibleRightMargin;
-            }
-		});
+	if (![NSThread isMainThread]) {
+		dispatch_async(dispatch_get_main_queue(), ^{ [self getMessages:numberOfMessages beforeMessage:message]; });
+		return;
 	}
-        if (VERSION_MIN(@"6.0")) {
-            dispatch_sync(dispatch_get_main_queue(), ^{
-                if(self.refreshControl)
-                    [self.refreshControl endRefreshing];
-            });
-        }
-    });
+	DCChannel *channel = DCServerCommunicator.sharedInstance.selectedChannel;
+	if (!channel) {
+		if (self.refreshControl) [self.refreshControl endRefreshing];
+		return;
+	}
+	if (self.isLoadingMessages) {
+		self.hasPendingMessageLoad = YES;
+		self.pendingMessageLoadCount = numberOfMessages;
+		self.pendingMessageBefore = message;
+		self.pendingMessageChannel = channel;
+		self.pendingMessageGeneration = self.messageLoadGeneration;
+		return;
+	}
+	self.isLoadingMessages = YES;
+	NSUInteger requestGeneration = self.messageLoadGeneration;
+	dispatch_async([self get_chat_messages_queue], ^{
+		NSArray *newMessages = [channel getMessages:numberOfMessages beforeMessage:message];
+		dispatch_async(dispatch_get_main_queue(), ^{
+			self.isLoadingMessages = NO;
+			BOOL requestIsCurrent = requestGeneration == self.messageLoadGeneration && DCServerCommunicator.sharedInstance.selectedChannel == channel;
+			if (requestIsCurrent) {
+				if (!self.messages) self.messages = NSMutableArray.new;
+				NSMutableSet *knownIds = NSMutableSet.new;
+				for (DCMessage *existing in self.messages)
+					if (existing.snowflake.length) [knownIds addObject:existing.snowflake];
+				NSMutableArray *uniqueMessages = NSMutableArray.new;
+				for (DCMessage *candidate in newMessages) {
+					if (candidate.snowflake.length && [knownIds containsObject:candidate.snowflake]) continue;
+					if (candidate.snowflake.length) [knownIds addObject:candidate.snowflake];
+					[uniqueMessages addObject:candidate];
+				}
+				if (uniqueMessages.count > 0) {
+					NSIndexSet *indexes = [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, uniqueMessages.count)];
+					[self.messages insertObjects:uniqueMessages atIndexes:indexes];
+					if (self.isViewLoaded && self.chatTableView) {
+						[self.chatTableView reloadData];
+						CGFloat scrollOffset = -self.chatTableView.height;
+						for (DCMessage *newMessage in uniqueMessages)
+							scrollOffset += newMessage.contentHeight + (newMessage.attachmentCount * 224) + (newMessage.attachmentCount > 0 ? 11 : 0);
+						[self.chatTableView setContentOffset:CGPointMake(0, scrollOffset) animated:NO];
+					}
+				}
+			}
+			if (self.hasPendingMessageLoad) {
+				int pendingCount = self.pendingMessageLoadCount;
+				DCMessage *pendingBefore = self.pendingMessageBefore;
+				DCChannel *pendingChannel = self.pendingMessageChannel;
+				NSUInteger pendingGeneration = self.pendingMessageGeneration;
+				self.hasPendingMessageLoad = NO;
+				self.pendingMessageBefore = nil;
+				self.pendingMessageChannel = nil;
+				if (pendingGeneration == self.messageLoadGeneration && pendingChannel == DCServerCommunicator.sharedInstance.selectedChannel) {
+					[self getMessages:pendingCount beforeMessage:pendingBefore];
+					return;
+				}
+			}
+			if (VERSION_MIN(@"6.0") && self.refreshControl) [self.refreshControl endRefreshing];
+		});
+	});
 }
 
 
@@ -303,18 +399,25 @@ static dispatch_queue_t chat_messages_queue;
 	
 	DCChatTableCell* cell;
 	
-	DCMessage* messageAtRowIndex = [self.messages objectAtIndex:indexPath.row];
-
-    [tableView registerNib:[UINib nibWithNibName:@"DCChatGroupedTableCell" bundle:nil] forCellReuseIdentifier:@"Grouped Message Cell"];
-    [tableView registerNib:[UINib nibWithNibName:@"DCChatTableCell" bundle:nil] forCellReuseIdentifier:@"Message Cell"];
-    [tableView registerNib:[UINib nibWithNibName:@"DCChatReplyTableCell" bundle:nil] forCellReuseIdentifier:@"Reply Message Cell"];
+		DCMessage* messageAtRowIndex = [self.messages objectAtIndex:indexPath.row];
     
     if (messageAtRowIndex.isGrouped)
         cell = [tableView dequeueReusableCellWithIdentifier:@"Grouped Message Cell"];
     else if (messageAtRowIndex.referencedMessage != nil)
         cell = [tableView dequeueReusableCellWithIdentifier:@"Reply Message Cell"];
-    else
-        cell = [tableView dequeueReusableCellWithIdentifier:@"Message Cell"];
+	    else
+	        cell = [tableView dequeueReusableCellWithIdentifier:@"Message Cell"];
+
+	    cell.backgroundColor = [UIColor colorWithRed:32.0/255.0 green:34.0/255.0 blue:37.0/255.0 alpha:1.0];
+	    cell.contentView.backgroundColor = [UIColor clearColor];
+	    cell.selectionStyle = UITableViewCellSelectionStyleNone;
+	    cell.contentTextView.backgroundColor = [UIColor clearColor];
+	    cell.contentTextView.textColor = [UIColor colorWithWhite:0.92 alpha:1.0];
+	    cell.contentTextView.font = [UIFont systemFontOfSize:14.0];
+	    cell.authorLabel.textColor = [UIColor colorWithWhite:1.0 alpha:1.0];
+	    cell.timestampLabel.textColor = [UIColor colorWithWhite:0.58 alpha:1.0];
+	    cell.referencedAuthorLabel.textColor = [UIColor colorWithRed:0.72 green:0.74 blue:0.80 alpha:1.0];
+	    cell.referencedMessage.textColor = [UIColor colorWithWhite:0.68 alpha:1.0];
     
     if (messageAtRowIndex.referencedMessage != nil) {
         [cell.referencedAuthorLabel setText:messageAtRowIndex.referencedMessage.author.globalName];
@@ -337,8 +440,8 @@ static dispatch_queue_t chat_messages_queue;
     content = [content stringByReplacingOccurrencesOfString:@"\u2122\uFE0F" withString:@"™"];
     content = [content stringByReplacingOccurrencesOfString:@"\u00AE\uFE0F" withString:@"®"];
     
-    if (messageAtRowIndex.editedTimestamp != nil) {
-        content = [content stringByAppendingString:@" (edited)"];
+	if (messageAtRowIndex.editedTimestamp != nil) {
+		content = [content stringByAppendingString:@" (editada)"];
     }
     
 	[cell.contentTextView setText:content];
@@ -359,7 +462,7 @@ static dispatch_queue_t chat_messages_queue;
     }
 	
     
-	[cell.contentView setBackgroundColor:messageAtRowIndex.pingingUser? [UIColor grayColor] : [UIColor clearColor]];
+	[cell.contentView setBackgroundColor:messageAtRowIndex.pingingUser ? [UIColor colorWithRed:48.0/255.0 green:55.0/255.0 blue:91.0/255.0 alpha:1.0] : [UIColor clearColor]];
     
     cell.contentView.layer.cornerRadius = 4;
     cell.contentView.layer.masksToBounds = YES;
@@ -466,7 +569,7 @@ static dispatch_queue_t chat_messages_queue;
 	self.selectedMessage = self.messages[indexPath.row];
 	
 	if([self.selectedMessage.author.snowflake isEqualToString: DCServerCommunicator.sharedInstance.snowflake]){
-		UIActionSheet *messageActionSheet = [[UIActionSheet alloc] initWithTitle:self.selectedMessage.content delegate:self cancelButtonTitle:@"Cancel" destructiveButtonTitle:@"Delete" otherButtonTitles:nil];
+		UIActionSheet *messageActionSheet = [[UIActionSheet alloc] initWithTitle:self.selectedMessage.content delegate:self cancelButtonTitle:@"Cancelar" destructiveButtonTitle:@"Excluir" otherButtonTitles:nil];
 		[messageActionSheet setTag:1];
 		[messageActionSheet setDelegate:self];
 		[messageActionSheet showInView:self.view];
@@ -553,19 +656,38 @@ static dispatch_queue_t chat_messages_queue;
 }
 
 - (IBAction)sendMessage:(id)sender {
-    dispatch_async(dispatch_get_main_queue(), ^{
-	if(![self.inputField.text isEqual: @""]){
-        
-		[DCServerCommunicator.sharedInstance.selectedChannel sendMessage:self.inputField.text];
-		[self.inputField setText:@""];
-        self.inputFieldPlaceholder.hidden = NO;
-        lastTimeInterval = 0;
-	}else
+	NSString *message = self.inputField.text ?: @"";
+	if ([message stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length == 0) {
 		[self.inputField resignFirstResponder];
-	
-	if(self.viewingPresentTime)
-		[self.chatTableView setContentOffset:CGPointMake(0, self.chatTableView.contentSize.height - self.chatTableView.frame.size.height) animated:YES];
-    });
+		return;
+	}
+	if (self.isSendingMessage) return;
+	DCChannel *channel = DCServerCommunicator.sharedInstance.selectedChannel;
+	if (!channel) {
+		UIAlertView *alert = [[UIAlertView alloc] initWithTitle:@"Nenhum canal selecionado" message:@"Volte à lista de canais e abra uma conversa antes de enviar." delegate:nil cancelButtonTitle:@"OK" otherButtonTitles:nil];
+		[alert show];
+		return;
+		}
+		self.isSendingMessage = YES;
+		if ([sender respondsToSelector:@selector(setEnabled:)]) [(id)sender setEnabled:NO];
+		__weak typeof(self) weakSelf = self;
+		__weak id weakSender = sender;
+		[channel sendMessage:message completion:^(BOOL success, NSString *errorMessage) {
+			DCChatViewController *strongSelf = weakSelf;
+			if (!strongSelf) return;
+			strongSelf.isSendingMessage = NO;
+			if ([weakSender respondsToSelector:@selector(setEnabled:)]) [(id)weakSender setEnabled:YES];
+			if (!success) {
+				UIAlertView *alert = [[UIAlertView alloc] initWithTitle:@"Falha ao enviar" message:errorMessage ?: @"Confira sua conexão e tente novamente." delegate:nil cancelButtonTitle:@"OK" otherButtonTitles:nil];
+				[alert show];
+				return;
+			}
+			if ([strongSelf.inputField.text isEqualToString:message]) strongSelf.inputField.text = @"";
+			strongSelf.inputFieldPlaceholder.hidden = strongSelf.inputField.text.length > 0;
+			lastTimeInterval = 0;
+			if (strongSelf.viewingPresentTime)
+				[strongSelf.chatTableView setContentOffset:CGPointMake(0, strongSelf.chatTableView.contentSize.height - strongSelf.chatTableView.frame.size.height) animated:YES];
+		}];
 }
 
 - (void)tappedImage:(UITapGestureRecognizer *)sender {
@@ -626,9 +748,9 @@ static dispatch_queue_t chat_messages_queue;
         
         UIActionSheet *imageSourceActionSheet = [[UIActionSheet alloc] initWithTitle:nil
                                                                             delegate:self
-                                                                   cancelButtonTitle:@"Cancel"
+                                                                   cancelButtonTitle:@"Cancelar"
                                                               destructiveButtonTitle:nil
-                                                                   otherButtonTitles:@"Take Photo or Video", @"Choose Existing", nil];
+                                                                   otherButtonTitles:@"Tirar foto ou vídeo", @"Escolher existente", nil];
         [imageSourceActionSheet setTag:2]; // Assign a unique tag for this actionsheet
         [imageSourceActionSheet showInView:self.view];
     } else {
@@ -711,7 +833,11 @@ static dispatch_queue_t chat_messages_queue;
 }
 
 -(void)get50MoreMessages:(UIRefreshControl *)control {
-    //dispatch_queue_t apiQueue = dispatch_queue_create([[NSString stringWithFormat:@"Discord::API::Receive::getMessages%i", arc4random_uniform(4)] UTF8String], NULL);
+	if (self.messages.count == 0) {
+		[control endRefreshing];
+		return;
+	}
+	//dispatch_queue_t apiQueue = dispatch_queue_create([[NSString stringWithFormat:@"Discord::API::Receive::getMessages%i", arc4random_uniform(4)] UTF8String], NULL);
     //dispatch_async(apiQueue, ^{
         [self getMessages:50 beforeMessage:[self.messages objectAtIndex:0]];
     //});

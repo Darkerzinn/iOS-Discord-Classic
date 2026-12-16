@@ -1,0 +1,9 @@
+Package: com.darkerzinn.discordclassic
+Name: Discord Classic
+Version: 0.1.0
+Architecture: iphoneos-arm
+Description: Cliente UIKit comunitário legado com foco em interface e mensagens
+Maintainer: Projeto comunitário Discord Classic
+Section: Applications
+Depends: firmware (>= 9.0)
+Author: Julian Triveri e colaboradores do Discord Classic

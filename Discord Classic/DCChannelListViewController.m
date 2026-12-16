@@ -23,6 +23,11 @@
 
 - (void)viewDidLoad{
 	[super viewDidLoad];
+	self.view.backgroundColor = [UIColor colorWithRed:32.0/255.0 green:34.0/255.0 blue:37.0/255.0 alpha:1.0];
+	self.tableView.backgroundColor = self.view.backgroundColor;
+	self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+	self.tableView.indicatorStyle = UIScrollViewIndicatorStyleWhite;
+	self.tableView.rowHeight = 50.0;
 	
 	[NSNotificationCenter.defaultCenter addObserver:self selector:@selector(handleMessageAck) name:@"MESSAGE ACK" object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(handleMessageAck) name:@"RELOAD CHANNEL LIST" object:nil];
@@ -32,7 +37,7 @@
 -(void)viewWillAppear:(BOOL)animated{
 	[self.navigationItem setTitle:self.selectedGuild.name];
 	[DCServerCommunicator.sharedInstance setSelectedChannel:nil];
-    if ([self.navigationItem.title isEqualToString:@"Direct Messages"]) {
+    if ([self.navigationItem.title isEqualToString:@"Mensagens diretas"]) {
         // Sort the DMs list by most recent...
         NSSortDescriptor *sortDescriptor = [NSSortDescriptor sortDescriptorWithKey:@"lastMessageId" ascending:NO selector:@selector(localizedStandardCompare:)];
         [self.selectedGuild.channels sortUsingDescriptors:@[sortDescriptor]];
@@ -50,7 +55,8 @@
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath{
 	UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"Channel Cell"];
-	
+	cell.imageView.image = nil;
+
 	//Show blue indicator if channel contains any unread messages
 	DCChannel* channelAtRowIndex = [self.selectedGuild.channels objectAtIndex:indexPath.row];
 	if(channelAtRowIndex.unread)
@@ -60,6 +66,14 @@
     
 	//Channel name
 	[cell.textLabel setText:channelAtRowIndex.name];
+	cell.backgroundColor = [UIColor colorWithRed:32.0/255.0 green:34.0/255.0 blue:37.0/255.0 alpha:1.0];
+	cell.contentView.backgroundColor = cell.backgroundColor;
+	cell.textLabel.textColor = [UIColor colorWithWhite:0.90 alpha:1.0];
+	cell.textLabel.font = [UIFont systemFontOfSize:15.0];
+	cell.tintColor = [UIColor colorWithRed:88.0/255.0 green:101.0/255.0 blue:242.0/255.0 alpha:1.0];
+	UIView *selectionView = [[UIView alloc] initWithFrame:cell.bounds];
+	selectionView.backgroundColor = [UIColor colorWithRed:48.0/255.0 green:51.0/255.0 blue:60.0/255.0 alpha:1.0];
+	cell.selectedBackgroundView = selectionView;
     
     if (channelAtRowIndex.icon != nil && [channelAtRowIndex.icon class] == [UIImage class]) {
         [cell.imageView setImage:channelAtRowIndex.icon];

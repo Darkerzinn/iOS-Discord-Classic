@@ -14,6 +14,8 @@
 #import "DCGuild.h"
 #import "DCMessage.h"
 
+typedef void (^DCChannelMessageCompletion)(BOOL success, NSString *errorMessage);
+
 @interface DCChannel : NSObject <NSURLConnectionDelegate>
 @property NSString* snowflake;
 @property NSString* name;
@@ -29,6 +31,7 @@
 - (void)checkIfRead;
 - (void)sendTypingIndicator;
 - (void)sendMessage:(NSString*)message;
+- (void)sendMessage:(NSString*)message completion:(DCChannelMessageCompletion)completion;
 - (void)ackMessage:(NSString*)message;
 - (void)sendImage:(UIImage*)image mimeType:(NSString*)type;
 - (void)sendData:(NSData*)data mimeType:(NSString*)type;
