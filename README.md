@@ -1,37 +1,51 @@
 # Discord Classic — cliente legado para iOS
 
-Projeto comunitário e não oficial, baseado no [iOS-Discord-Classic original](https://github.com/TorutheRedFox/iOS-Discord-Classic), com foco em uma interface UIKit e mensagens para iPod touch de 5ª geração. A proposta de compatibilidade é iOS 9.3.5 e ARMv7. Chamadas de voz estão fora do escopo.
+Projeto comunitário e não oficial, baseado no [iOS-Discord-Classic original](https://github.com/TorutheRedFox/iOS-Discord-Classic), com foco em uma interface UIKit e mensagens para iPod touch de 5ª geração. Chamadas de voz estão fora do escopo.
 
 Discord e suas marcas pertencem aos respectivos titulares. Este projeto não é afiliado, apoiado ou mantido pelo Discord.
 
-## Estado atual
+## Status
 
-A branch de desenvolvimento contém uma atualização de interface escura, navegação de servidores e canais, melhorias no envio e na atualização de mensagens, carregamento paginado do histórico e armazenamento do token no Chaveiro do iOS. O código ainda precisa de compilação com Xcode/SDK compatíveis e de testes em um dispositivo ARMv7. **Não há build `.app`, pacote `.deb` ou source Cydia publicado.**
+A versão 1.4 foi compilada com Theos para ARMv7, com alvo mínimo iOS 9.0, e o executável, Bundle ID e metadados do app foram validados. O pacote Debian/Cydia e os índices APT também foram gerados e inspecionados. **O app ainda não foi testado em um iPod real; portanto, a compatibilidade no dispositivo e com o serviço não está confirmada.**
 
-O repositório público de desenvolvimento é [Darkerzinn/iOS-Discord-Classic](https://github.com/Darkerzinn/iOS-Discord-Classic). O [site do projeto](https://darkerzinn.github.io/iOS-Discord-Classic/) é publicado pelo GitHub Pages a partir de `docs/` no branch de desenvolvimento.
+A interface nativa inclui navegação por servidores e canais, chat, histórico paginado, configurações, membros e visualização de imagens e anexos de vídeo. Chamadas não estão incluídas.
 
-## Compatibilidade pretendida
+- Site: [Discord Classic](https://darkerzinn.github.io/iOS-Discord-Classic/)
+- Repositório: [Darkerzinn/iOS-Discord-Classic](https://github.com/Darkerzinn/iOS-Discord-Classic)
+- Fonte Cydia: `https://darkerzinn.github.io/iOS-Discord-Classic/`
+- Download direto: [Discord Classic 1.4 (.deb)](https://darkerzinn.github.io/iOS-Discord-Classic/com.darkerzinn.discordclassic_1.4_iphoneos-arm.deb)
 
-- Dispositivo: iPod touch (5ª geração)
-- Sistema mínimo configurado: iOS 9.0; alvo de teste: iOS 9.3.5
-- Arquitetura: ARMv7, somente dispositivo
-- Interface: UIKit nativa
+Para adicionar a fonte no Cydia, abra **Fontes → Editar → Adicionar** e informe a URL acima.
 
-Esses valores são alvos de configuração, não um resultado de build ou teste. O ambiente em que estas alterações foram preparadas não inclui Xcode nem o SDK iOS. As configurações do projeto aceitam builds para iPhoneOS, não para simulador; será necessário um toolchain Apple que ainda compile para ARMv7/iOS 9 e um teste em dispositivo real.
+## Compatibilidade
+
+- Dispositivo pretendido: iPod touch (5ª geração)
+- Sistema mínimo declarado pelo app e pacote: iOS 9.0
+- Sistema de interesse: iOS 9.3.5
+- Arquitetura: ARMv7, dispositivo
+- Interface: UIKit nativa; o backend permanece baseado em APIs, sem WebView
+- Identificador: `com.darkerzinn.discordclassic`
+
+O build validado usou o SDK iPhoneOS 16.5 do Theos para produzir um binário ARMv7 com alvo mínimo iOS 9.0. Isso comprova a geração e a arquitetura do artefato, mas não substitui o teste no hardware ou a confirmação de que as APIs do serviço continuam compatíveis.
 
 ## Segurança e compatibilidade com o serviço
 
-O cliente solicita um token de usuário e o envia como credencial nas requisições ao serviço. O valor salvo é armazenado no Chaveiro do dispositivo; a migração tenta remover a cópia antiga de `NSUserDefaults` depois de gravar com sucesso. Isso protege o armazenamento local, mas não transforma um token de usuário em um método oficial de autenticação nem torna o cliente oficial.
+O cliente solicita um token de usuário e o envia como credencial nas requisições ao serviço. O valor salvo é armazenado no Chaveiro do iOS; a migração tenta remover a cópia antiga de `NSUserDefaults` depois de gravar com sucesso. **Nunca compartilhe seu token.**
 
-**Nunca compartilhe seu token.** O projeto usa interfaces e APIs não oficiais que podem mudar ou deixar de funcionar. A [documentação oficial do Discord sobre OAuth2](https://docs.discord.com/developers/topics/oauth2) alerta desenvolvedores para não automatizarem contas comuns de usuário (self-bots) fora dos fluxos e APIs permitidos. O uso deste cliente pode contrariar as regras do serviço ou resultar em bloqueio; não use uma conta importante.
+Este cliente usa interfaces e APIs não oficiais, que podem mudar ou deixar de funcionar. A [documentação oficial do Discord sobre OAuth2](https://docs.discord.com/developers/topics/oauth2) alerta desenvolvedores para não automatizarem contas comuns de usuário (self-bots) fora dos fluxos e APIs permitidos. O uso pode contrariar as regras do serviço ou resultar em bloqueio; não use uma conta importante.
 
-## Build e distribuição
+## Build e empacotamento
 
-Abra `Discord Classic.xcodeproj` em um Xcode/toolchain compatível e compile o alvo de dispositivo ARMv7. Depois de obter um `.app` válido, as instruções e o script-base para gerar um pacote Debian/Cydia estão em [`packaging/README.md`](packaging/README.md) e [`scripts/package-cydia.sh`](scripts/package-cydia.sh). O script não compila o aplicativo e não cria um app de demonstração.
+Requisitos para o build Linux: Theos com SDK iPhoneOS 16.5, toolchain ARMv7, `make` e Python 3. O SDK iOS 9.3 disponível neste ambiente não concluiu o link por referências de simulador e ausência de `liblaunch`; por isso, o build validado usou o SDK 16.5 com deployment target 9.0.
 
-O Bundle ID do app e o identificador do pacote Cydia foram definidos como `com.darkerzinn.discordclassic`. A versão pública do app e do pacote é `1.4`; `CFBundleVersion` permanece `1.0` como número de build. Instalações antigas identificadas como `com.Trevir.Discord` não serão atualizadas por esse app e podem exigir nova instalação e login.
+```sh
+./scripts/build-theos.sh
+./scripts/package-cydia.sh build/DiscordClassic.app 1.4
+```
 
-Não há build `.app`, pacote `.deb` ou source Cydia publicado. Antes de publicar, compile e teste em dispositivo ARMv7, gere e inspecione o pacote e valide os índices.
+O `.app` é produzido em `build/DiscordClassic.app` (ignorado pelo Git). O pacote e os índices são criados em `docs/`: `com.darkerzinn.discordclassic_1.4_iphoneos-arm.deb`, `Packages` e `Packages.gz`. Instruções adicionais estão em [`packaging/README.md`](packaging/README.md).
+
+Instalações antigas identificadas como `com.Trevir.Discord` têm outro Bundle ID e podem exigir nova instalação e login.
 
 ## Créditos e licença
 

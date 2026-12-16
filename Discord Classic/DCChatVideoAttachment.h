@@ -10,6 +10,6 @@
 
 @interface DCChatVideoAttachment : UIView
 @property (strong, nonatomic) IBOutlet UIImageView *playButton;
-@property (weak, nonatomic) IBOutlet UIImageView *thumbnail;
+@property (strong, nonatomic) IBOutlet UIImageView *thumbnail;
 @property (strong, nonatomic) NSURL *videoURL;
 @end

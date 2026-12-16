@@ -9,5 +9,5 @@
 #import <UIKit/UIKit.h>
 
 @interface DCSettingsViewController : UITableViewController
-@property (weak, nonatomic) IBOutlet UITextField *tokenInputField;
+@property (strong, nonatomic) UITextField *tokenInputField;
 @end

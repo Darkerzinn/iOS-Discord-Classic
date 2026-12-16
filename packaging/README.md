@@ -1,23 +1,37 @@
-# Empacotamento Cydia — proposta
+# Build e empacotamento Cydia
 
-Esta pasta descreve como empacotar um aplicativo **já compilado**. Nenhum `.app`, `.deb` ou índice Cydia é fornecido ou gerado automaticamente. A compilação depende de Xcode e de um SDK iOS capaz de produzir um binário ARMv7 para iOS 9.
+O script de empacotamento recebe um `.app` já compilado e gera um pacote Debian e índices APT em `docs/`. Ele não compila o aplicativo.
 
-## Requisitos
+## Ambiente de build validado
 
-A máquina de empacotamento precisa ter `bash`, `dpkg-deb`, `dpkg-scanpackages` e `gzip`. O script não compila o app nem baixa dependências.
+O build concluído usou Linux com Theos e SDK iPhoneOS 16.5, compilando para ARMv7 com alvo mínimo iOS 9.0. O script valida o executável e os metadados do `Info.plist`. O SDK iOS 9.3 disponível neste ambiente não concluiu o link devido a referências de simulador e à ausência de `liblaunch`; por isso, não foi usado para o artefato publicado.
 
-O script também não assina o aplicativo nem cria entitlements. A assinatura adequada ao toolchain e ao método de instalação precisa ser configurada e testada separadamente; o build phase antigo que dependia de caminhos fixos do JailCoder foi removido.
+A compilação não foi testada em um iPod touch real. Arquitetura e metadados validados não confirmam, por si só, a execução no iOS 9.3.5 nem a compatibilidade atual com o serviço.
 
-## Gerar um pacote local
+## Gerar novamente
 
-Na raiz do repositório, passe o caminho de um `.app` válido e, opcionalmente, a versão:
+Requisitos: Theos, SDK iPhoneOS 16.5, toolchain ARMv7, `make`, Python 3, `dpkg-deb`, `dpkg-scanpackages` e `gzip`.
+
+Na raiz do repositório:
 
 ```sh
-./scripts/package-cydia.sh /caminho/para/DiscordClassic.app 1.4
+./scripts/build-theos.sh
+./scripts/package-cydia.sh build/DiscordClassic.app 1.4
 ```
 
-O script cria o `.deb`, `Packages` e `Packages.gz` em `docs/`, publicado pelo GitHub Pages. Ele falha se o aplicativo, o `Info.plist` ou as ferramentas necessárias estiverem ausentes. O Bundle ID do app e o campo `Package` são `com.darkerzinn.discordclassic`; por padrão, o pacote usa a versão pública `1.4`, alinhada a `CFBundleShortVersionString`. O número de build do app (`CFBundleVersion`) é mantido separadamente.
+O build cria `build/DiscordClassic.app`; esse diretório é ignorado pelo Git. O empacotador cria:
 
-## Antes de publicar
+- `docs/com.darkerzinn.discordclassic_1.4_iphoneos-arm.deb`
+- `docs/Packages`
+- `docs/Packages.gz`
 
-O Pages está ativo em https://darkerzinn.github.io/iOS-Discord-Classic/ e já usa `docs/` do branch de desenvolvimento. Esse será o endereço-base do source Cydia depois que o pacote e `Packages.gz` forem gerados e verificados; no momento, não há `.deb`, índices ou feed pronto. Compile o app para ARMv7, inspecione o conteúdo do pacote, valide os índices e teste a instalação em um dispositivo antes de publicar.
+O Bundle ID do app e o identificador do pacote são `com.darkerzinn.discordclassic`. A versão pública é `1.4`; `CFBundleVersion` permanece `1.0` como número de build.
+
+## Distribuição
+
+O GitHub Pages publica o diretório `docs/` do branch `feat/ios9-native-chat-refresh`:
+
+- Site e fonte Cydia: <https://darkerzinn.github.io/iOS-Discord-Classic/>
+- Pacote direto: <https://darkerzinn.github.io/iOS-Discord-Classic/com.darkerzinn.discordclassic_1.4_iphoneos-arm.deb>
+
+Para adicionar a fonte ao Cydia, informe a URL-base em **Fontes → Editar → Adicionar**. Os índices `Packages` e `Packages.gz` são gerados pelo script junto com o `.deb`.

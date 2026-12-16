@@ -26,6 +26,7 @@
 #import "WSWebSocket.h"
 #import <CommonCrypto/CommonDigest.h>
 #import <Security/Security.h>
+#import <stdlib.h>
 
 #import "NSString+Base64.h"
 #import "WSFrame.h"
@@ -181,7 +182,8 @@ typedef enum {
 
 - (NSString *)nonce {
     uint8_t nonce[WSNonceSize];
-    SecRandomCopyBytes(kSecRandomDefault, WSNonceSize, nonce);
+    if (SecRandomCopyBytes(kSecRandomDefault, WSNonceSize, nonce) != errSecSuccess)
+        arc4random_buf(nonce, WSNonceSize);
     return [NSString encodeBase64WithData:[NSData dataWithBytes:nonce length:WSNonceSize]];
 }
 

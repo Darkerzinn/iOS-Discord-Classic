@@ -52,6 +52,74 @@ static dispatch_queue_t chat_messages_queue;
     [[UIApplication sharedApplication] setStatusBarHidden:NO];
 }
 
+- (void)loadView {
+	CGRect bounds = [UIScreen mainScreen].bounds;
+	UIColor *chatBackground = [UIColor colorWithRed:32.0/255.0 green:34.0/255.0 blue:37.0/255.0 alpha:1.0];
+	UIView *root = [[UIView alloc] initWithFrame:bounds];
+	root.backgroundColor = chatBackground;
+
+	CGFloat composerHeight = 54.0;
+	UITableView *table = [[UITableView alloc] initWithFrame:CGRectMake(0.0, 0.0, bounds.size.width, bounds.size.height - composerHeight) style:UITableViewStylePlain];
+	table.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+	table.backgroundColor = chatBackground;
+	table.separatorStyle = UITableViewCellSeparatorStyleNone;
+	table.indicatorStyle = UIScrollViewIndicatorStyleWhite;
+	table.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
+	table.dataSource = self;
+	table.delegate = self;
+	[ root addSubview:table ];
+	self.chatTableView = table;
+
+	UIToolbar *composer = [[UIToolbar alloc] initWithFrame:CGRectMake(0.0, bounds.size.height - composerHeight, bounds.size.width, composerHeight)];
+	composer.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
+	composer.barStyle = UIBarStyleBlack;
+	composer.translucent = NO;
+	composer.barTintColor = [UIColor colorWithRed:43.0/255.0 green:45.0/255.0 blue:49.0/255.0 alpha:1.0];
+	[ root addSubview:composer ];
+	self.toolbar = composer;
+
+	UIButton *attach = [UIButton buttonWithType:UIButtonTypeSystem];
+	attach.frame = CGRectMake(8.0, 8.0, 36.0, 38.0);
+	[attach setTitle:@"＋" forState:UIControlStateNormal];
+	attach.titleLabel.font = [UIFont systemFontOfSize:26.0 weight:UIFontWeightRegular];
+	[attach addTarget:self action:@selector(chooseImage:) forControlEvents:UIControlEventTouchUpInside];
+	[composer addSubview:attach];
+
+	UIButton *send = [UIButton buttonWithType:UIButtonTypeSystem];
+	send.frame = CGRectMake(bounds.size.width - 55.0, 8.0, 48.0, 38.0);
+	send.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+	[send setTitle:@"Enviar" forState:UIControlStateNormal];
+	send.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
+	[send addTarget:self action:@selector(sendMessage:) forControlEvents:UIControlEventTouchUpInside];
+	[composer addSubview:send];
+
+	UITextView *input = [[UITextView alloc] initWithFrame:CGRectMake(49.0, 7.0, MAX(80.0, bounds.size.width - 110.0), 40.0)];
+	input.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+	input.font = [UIFont systemFontOfSize:15.0];
+	input.backgroundColor = [UIColor colorWithRed:43.0/255.0 green:45.0/255.0 blue:49.0/255.0 alpha:1.0];
+	input.textColor = [UIColor colorWithWhite:0.96 alpha:1.0];
+	input.keyboardAppearance = UIKeyboardAppearanceDark;
+	input.layer.cornerRadius = 8.0;
+	input.layer.borderColor = [UIColor colorWithWhite:0.30 alpha:1.0].CGColor;
+	input.layer.borderWidth = 1.0;
+	input.clipsToBounds = YES;
+	[composer addSubview:input];
+	self.inputField = input;
+
+	UILabel *placeholder = [[UILabel alloc] initWithFrame:CGRectMake(8.0, 0.0, input.bounds.size.width - 16.0, input.bounds.size.height)];
+	placeholder.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+	placeholder.textColor = [UIColor colorWithWhite:0.62 alpha:1.0];
+	placeholder.font = [UIFont systemFontOfSize:14.0];
+	placeholder.userInteractionEnabled = NO;
+	[ input addSubview:placeholder ];
+	self.inputFieldPlaceholder = placeholder;
+
+	UIImageView *shadow = [[UIImageView alloc] initWithFrame:CGRectZero];
+	shadow.hidden = YES;
+	self.insetShadow = shadow;
+	self.view = root;
+}
+
 - (void)viewDidLoad{
 	[super viewDidLoad];
 	
@@ -90,15 +158,19 @@ static dispatch_queue_t chat_messages_queue;
 	    self.inputField.clipsToBounds = YES;
 	    self.inputFieldPlaceholder.textColor = [UIColor colorWithWhite:0.62 alpha:1.0];
 	    self.insetShadow.hidden = YES;
-	    [self.chatTableView registerNib:[UINib nibWithNibName:@"DCChatGroupedTableCell" bundle:nil] forCellReuseIdentifier:@"Grouped Message Cell"];
-	    [self.chatTableView registerNib:[UINib nibWithNibName:@"DCChatTableCell" bundle:nil] forCellReuseIdentifier:@"Message Cell"];
-	    [self.chatTableView registerNib:[UINib nibWithNibName:@"DCChatReplyTableCell" bundle:nil] forCellReuseIdentifier:@"Reply Message Cell"];
+	    [self.chatTableView registerClass:DCChatTableCell.class forCellReuseIdentifier:@"Grouped Message Cell"];
+	    [self.chatTableView registerClass:DCChatTableCell.class forCellReuseIdentifier:@"Message Cell"];
+	    [self.chatTableView registerClass:DCChatTableCell.class forCellReuseIdentifier:@"Reply Message Cell"];
 
 		lastTimeInterval = 0;
 
 	[self.inputField setDelegate:self];
 	self.inputFieldPlaceholder.text = [NSString stringWithFormat:@"Mensagem %@", self.navigationItem.title];
-	self.inputFieldPlaceholder.hidden = NO;
+		self.inputFieldPlaceholder.hidden = NO;
+		self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Membros"
+																						 style:UIBarButtonItemStylePlain
+																						 target:self
+																						 action:@selector(openMembers)];
 	if (VERSION_MIN(@"6.0") && !self.refreshControl) {
 		self.refreshControl = UIRefreshControl.new;
 		self.refreshControl.attributedTitle = [[NSAttributedString alloc] initWithString:@"Mensagens anteriores"];
@@ -221,18 +293,19 @@ static dispatch_queue_t chat_messages_queue;
 	if (!newMessage) return;
     
     // fix any potential missing fields from a partial response
-    if (newMessage.author == nil || newMessage.author == [NSNull null]) {
+    if (newMessage.author == nil || (id)newMessage.author == [NSNull null]) {
         newMessage.author = compareMessage.author;
         newMessage.contentHeight += compareMessage.contentHeight; // assume it's an embed update
     }
-    if (newMessage.content == nil || newMessage.content == [NSNull null])
+    if (newMessage.content == nil || (id)newMessage.content == [NSNull null])
         newMessage.content = compareMessage.content;
-    if ((newMessage.attachments == nil || newMessage.attachments == [NSNull null]) && newMessage.attachmentCount > 0)
+    if ((newMessage.attachments == nil || (id)newMessage.attachments == [NSNull null]) && newMessage.attachmentCount > 0)
         newMessage.attachments = compareMessage.attachments;
-    newMessage.timestamp = compareMessage.timestamp;
-    if (newMessage.editedTimestamp == nil || newMessage.editedTimestamp == [NSNull null])
-	newMessage.editedTimestamp = compareMessage.editedTimestamp;
-	newMessage.prettyTimestamp = compareMessage.prettyTimestamp;
+		newMessage.timestamp = compareMessage.timestamp;
+		if (newMessage.editedTimestamp == nil || (id)newMessage.editedTimestamp == [NSNull null]) {
+			newMessage.editedTimestamp = compareMessage.editedTimestamp;
+		}
+		newMessage.prettyTimestamp = compareMessage.prettyTimestamp;
 	newMessage.referencedMessage = compareMessage.referencedMessage;
 
 	if (messageIndex > 0) {
@@ -693,7 +766,16 @@ static dispatch_queue_t chat_messages_queue;
 - (void)tappedImage:(UITapGestureRecognizer *)sender {
 	[self.inputField resignFirstResponder];
 	self.selectedImage = ((UIImageView*)sender.view).image;
-	[self performSegueWithIdentifier:@"Chat to Gallery" sender:self];
+	if (!self.selectedImage) return;
+	DCImageViewController *imageViewer = [[DCImageViewController alloc] init];
+	imageViewer.imageToShow = self.selectedImage;
+	[self.navigationController pushViewController:imageViewer animated:YES];
+}
+
+- (void)openMembers {
+	[self.inputField resignFirstResponder];
+	DCCInfoViewController *members = [[DCCInfoViewController alloc] init];
+	[self.navigationController pushViewController:members animated:YES];
 }
 
 -(void)tappedVideo:(UITapGestureRecognizer *)sender {
@@ -707,7 +789,8 @@ static dispatch_queue_t chat_messages_queue;
         } @catch (id exception) {
             NSLog(@"Silly movie error %@", exception);
         }
-        player.moviePlayer.repeatMode = MPMovieRepeatModeOne;
+	        if (!player) return;
+	        player.moviePlayer.repeatMode = MPMovieRepeatModeOne;
         UIWindow *backgroundWindow = [[UIApplication sharedApplication] keyWindow];
         [player.view setFrame:backgroundWindow.frame];
         //[self.view addSubview:player.moviePlayer.view];

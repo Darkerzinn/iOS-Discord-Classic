@@ -1,0 +1,14 @@
+Package: com.darkerzinn.discordclassic
+Version: 1.4
+Architecture: iphoneos-arm
+Maintainer: Projeto comunitário Discord Classic
+Depends: firmware (>= 9.0)
+Filename: ./com.darkerzinn.discordclassic_1.4_iphoneos-arm.deb
+Size: 1545772
+MD5sum: 154eb6f047a5c3e2e4ba2f81cc0e1fcf
+SHA1: 3dfde686fb46342cbf21d4c019f5be72839bedd6
+SHA256: 44d244d53ba8fbdf9c043156606af3870a9917f273263e419877d982a1d1ce3a
+Section: Applications
+Description: Cliente UIKit comunitário legado com foco em interface e mensagens
+Author: Julian Triveri e colaboradores do Discord Classic
+Name: Discord Classic

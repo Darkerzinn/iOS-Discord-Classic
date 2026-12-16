@@ -8,6 +8,6 @@
 
 #import <UIKit/UIKit.h>
 
-@interface DCGuildListViewController : UITableViewController
+@interface DCGuildListViewController : UITableViewController <UIAlertViewDelegate>
 
 @end

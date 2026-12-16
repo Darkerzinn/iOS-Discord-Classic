@@ -225,7 +225,7 @@ static dispatch_queue_t dispatchQueues[MAX_IMAGE_THREADS];
 	DCMessage* newMessage = DCMessage.new;
 	NSString* authorId = [jsonMessage valueForKeyPath:@"author.id"];
 	
-	if(![DCServerCommunicator.sharedInstance.loadedUsers objectForKey:authorId] && authorId != nil && authorId != [NSNull null])
+	if(![DCServerCommunicator.sharedInstance.loadedUsers objectForKey:authorId] && authorId != nil && (id)authorId != [NSNull null])
 		[DCTools convertJsonUser:[jsonMessage valueForKeyPath:@"author"] cache:true];
 	
     // load referenced message if it exists
@@ -347,20 +347,20 @@ static dispatch_queue_t dispatchQueues[MAX_IMAGE_THREADS];
                         });
                     }
                 }];
-			} else if ([embedType isEqualToString:@"video"] || [embedType isEqualToString:@"gifv"]) {
-                newMessage.attachmentCount++;
-                
-                NSURL *attachmentURL = [NSURL URLWithString:[embed valueForKey:@"url"]];
-                
-                if ([embed valueForKey:@"video.proxy_url"] != nil && [[embed valueForKey:@"video.proxy_url"] isKindOfClass:[NSString class]]) {
-                    attachmentURL = [NSURL URLWithString:[embed valueForKey:@"video.proxy_url"]];
-                } else if ([embed valueForKey:@"video.url"] != nil && [[embed valueForKey:@"video.url"] isKindOfClass:[NSString class]]) {
-                    attachmentURL = [NSURL URLWithString:[embed valueForKey:@"video.url"]];
-                }
-                
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    //[newMessage.attachments addObject:[[MPMoviePlayerViewController alloc] initWithContentURL:attachmentURL]];
-                    DCChatVideoAttachment *video = [[[NSBundle mainBundle] loadNibNamed:@"DCChatVideoAttachment" owner:self options:nil] objectAtIndex:0];
+	            } else if ([embedType isEqualToString:@"video"] || [embedType isEqualToString:@"gifv"]) {
+	                newMessage.attachmentCount++;
+
+	                NSURL *attachmentURL = [NSURL URLWithString:[embed valueForKey:@"url"]];
+
+	                if ([embed valueForKey:@"video.proxy_url"] != nil && [[embed valueForKey:@"video.proxy_url"] isKindOfClass:[NSString class]]) {
+	                    attachmentURL = [NSURL URLWithString:[embed valueForKey:@"video.proxy_url"]];
+	                } else if ([embed valueForKey:@"video.url"] != nil && [[embed valueForKey:@"video.url"] isKindOfClass:[NSString class]]) {
+	                    attachmentURL = [NSURL URLWithString:[embed valueForKey:@"video.url"]];
+	                }
+
+	                dispatch_async(dispatch_get_main_queue(), ^{
+	                    //[newMessage.attachments addObject:[[MPMoviePlayerViewController alloc] initWithContentURL:attachmentURL]];
+	                    DCChatVideoAttachment *video = [[DCChatVideoAttachment alloc] initWithFrame:CGRectZero];
                     
                     video.videoURL = attachmentURL;
                     
@@ -373,9 +373,9 @@ static dispatch_queue_t dispatchQueues[MAX_IMAGE_THREADS];
                         baseURL = [[embed valueForKey:@"video.url"] stringByReplacingOccurrencesOfString:@"cdn.discordapp.com" withString:@"media.discordapp.net"];
                     }
                     
-                    NSInteger width = [[embed valueForKey:@"video.width"] integerValue];
-                    NSInteger height = [[embed valueForKey:@"video.height"] integerValue];
-                    CGFloat aspectRatio = (CGFloat)width / (CGFloat)height;
+	                    NSInteger width = [[embed valueForKey:@"video.width"] integerValue];
+	                    NSInteger height = [[embed valueForKey:@"video.height"] integerValue];
+	                    CGFloat aspectRatio = height > 0 ? (CGFloat)width / (CGFloat)height : (16.0 / 9.0);
                     
                     if (height > 1024) {
                         height = 1024;
@@ -475,21 +475,21 @@ static dispatch_queue_t dispatchQueues[MAX_IMAGE_THREADS];
                         });
                     }
                 }];
-            } else if ([fileType rangeOfString:@"video/"].location != NSNotFound) {
-                newMessage.attachmentCount++;
-                
-                NSURL *attachmentURL = [NSURL URLWithString:[attachment valueForKey:@"url"]];
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    //[newMessage.attachments addObject:[[MPMoviePlayerViewController alloc] initWithContentURL:attachmentURL]];
-                    DCChatVideoAttachment *video = [[[NSBundle mainBundle] loadNibNamed:@"DCChatVideoAttachment" owner:self options:nil] objectAtIndex:0];
+	            } else if ([fileType rangeOfString:@"video/"].location != NSNotFound) {
+	                newMessage.attachmentCount++;
+
+	                NSURL *attachmentURL = [NSURL URLWithString:[attachment valueForKey:@"url"]];
+	                dispatch_async(dispatch_get_main_queue(), ^{
+	                    //[newMessage.attachments addObject:[[MPMoviePlayerViewController alloc] initWithContentURL:attachmentURL]];
+	                    DCChatVideoAttachment *video = [[DCChatVideoAttachment alloc] initWithFrame:CGRectZero];
                     
                     video.videoURL = attachmentURL;
                     
                     NSString *baseURL = [[attachment valueForKey:@"url"] stringByReplacingOccurrencesOfString:@"cdn.discordapp.com" withString:@"media.discordapp.net"];
                     
-                    NSInteger width = [[attachment valueForKey:@"width"] integerValue];
-                    NSInteger height = [[attachment valueForKey:@"height"] integerValue];
-                    CGFloat aspectRatio = (CGFloat)width / (CGFloat)height;
+	                    NSInteger width = [[attachment valueForKey:@"width"] integerValue];
+	                    NSInteger height = [[attachment valueForKey:@"height"] integerValue];
+	                    CGFloat aspectRatio = height > 0 ? (CGFloat)width / (CGFloat)height : (16.0 / 9.0);
                     
                     if (height > 1024) {
                         height = 1024;
@@ -668,10 +668,19 @@ static dispatch_queue_t dispatchQueues[MAX_IMAGE_THREADS];
 			//Calculate permissions
 			for(NSDictionary* permission in [jsonChannel objectForKey:@"permission_overwrites"]){
 				
-				//Type of permission can either be role or member
-				int type = [permission valueForKey:@"type"];
+				//Type of permission may be numeric in older payloads or textual in newer ones.
+				id permissionType = [permission valueForKey:@"type"];
+				BOOL isRole = NO;
+				BOOL isMember = NO;
+				if ([permissionType isKindOfClass:NSString.class]) {
+					isRole = [permissionType isEqualToString:@"role"] || [permissionType isEqualToString:@"0"];
+					isMember = [permissionType isEqualToString:@"member"] || [permissionType isEqualToString:@"1"];
+				} else if ([permissionType respondsToSelector:@selector(integerValue)]) {
+					isRole = [permissionType integerValue] == 0;
+					isMember = [permissionType integerValue] == 1;
+				}
 				
-				if(type == 0) {//if([type isEqualToString:@"role"]){
+				if(isRole) {
 					
 					//Check if this channel dictates permissions over any roles the user has
 					if([userRoles containsObject:[permission valueForKey:@"id"]]){
@@ -687,7 +696,7 @@ static dispatch_queue_t dispatchQueues[MAX_IMAGE_THREADS];
 				}
 				
 				
-				if(type == 1){//if([type isEqualToString:@"member"]){
+					if(isMember){
 					
 					//Check if
 					NSString* memberId = [permission valueForKey:@"id"];

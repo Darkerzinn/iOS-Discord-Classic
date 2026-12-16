@@ -2,36 +2,53 @@
 //  DCImageViewController.m
 //  Discord Classic
 //
-//  Created by Trevir on 11/17/18.
-//  Copyright (c) 2018 Julian Triveri. All rights reserved.
-//
 
 #import "DCImageViewController.h"
 
-@interface DCImageViewController ()
-
-@end
-
 @implementation DCImageViewController
 
-- (void)viewDidLoad{
-	[super viewDidLoad];
+- (void)loadView {
+    UIView *root = [[UIView alloc] initWithFrame:[UIScreen mainScreen].bounds];
+    root.backgroundColor = [UIColor colorWithRed:24.0/255.0 green:25.0/255.0 blue:28.0/255.0 alpha:1.0];
+
+    UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:root.bounds];
+    scroll.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    scroll.minimumZoomScale = 1.0;
+    scroll.maximumZoomScale = 4.0;
+    scroll.delegate = self;
+    scroll.showsHorizontalScrollIndicator = NO;
+    scroll.showsVerticalScrollIndicator = NO;
+
+    UIImageView *image = [[UIImageView alloc] initWithFrame:scroll.bounds];
+    image.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    image.contentMode = UIViewContentModeScaleAspectFit;
+    image.userInteractionEnabled = YES;
+    [scroll addSubview:image];
+    [root addSubview:scroll];
+
+    self.scrollView = scroll;
+    self.imageView = image;
+    self.view = root;
 }
 
-- (void)viewDidUnload {
-	[self setImageView:nil];
-    [self setScrollView:nil];
-	[super viewDidUnload];
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.navigationItem.title = @"Imagem";
+    self.view.backgroundColor = [UIColor colorWithRed:24.0/255.0 green:25.0/255.0 blue:28.0/255.0 alpha:1.0];
+    self.imageView.image = self.imageToShow;
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAction
+                                                                                            target:self
+                                                                                            action:@selector(presentShareSheet:)];
 }
 
--(IBAction)presentShareSheet:(id)sender{
-	//Show share sheet with appropriate options
-	NSArray *itemsToShare = @[self.imageView.image];
-	UIActivityViewController *activityVC = [[UIActivityViewController alloc] initWithActivityItems:itemsToShare applicationActivities:nil];
-	[activityVC viewWillAppear:YES];
-    [self presentViewController:activityVC animated:YES completion:nil];
-    [activityVC viewWillAppear:YES];
+- (IBAction)presentShareSheet:(id)sender {
+    (void)sender;
+    if (!self.imageView.image) return;
+    UIActivityViewController *activity = [[UIActivityViewController alloc] initWithActivityItems:@[self.imageView.image]
+                                                                           applicationActivities:nil];
+    [self presentViewController:activity animated:YES completion:nil];
 }
 
--(UIView *)viewForZoomingInScrollView:(UIScrollView *)scrollView{return self.imageView;}
+- (UIView *)viewForZoomingInScrollView:(UIScrollView *)scrollView { return self.imageView; }
+
 @end

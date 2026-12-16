@@ -25,6 +25,7 @@
 
 #import "WSFrame.h"
 #import <Security/Security.h>
+#import <stdlib.h>
 
 static const NSUInteger WSMaskSize = 4;
 
@@ -45,7 +46,7 @@ static const NSUInteger WSMaskSize = 4;
 #pragma mark - Frame construction
 
 
-- (void)constructFrameWithOpcode:(WSWebSocketOpcodeType)anOpcode data:(NSData *)payloadData maxSize:(NSUInteger)maxSize {
+- (BOOL)constructFrameWithOpcode:(WSWebSocketOpcodeType)anOpcode data:(NSData *)payloadData maxSize:(NSUInteger)maxSize {
     opcode = anOpcode;
     
     uint8_t maskBitAndPayloadLength;
@@ -107,7 +108,8 @@ static const NSUInteger WSMaskSize = 4;
     
     // Generate a new mask
     uint8_t mask[WSMaskSize];
-    SecRandomCopyBytes(kSecRandomDefault, WSMaskSize, mask);
+    if (SecRandomCopyBytes(kSecRandomDefault, WSMaskSize, mask) != errSecSuccess)
+        arc4random_buf(mask, WSMaskSize);
     
     // Store mask key
     uint8_t *mask8 = (uint8_t *)(frameBytes + sizeWithoutPayload - sizeof(mask));
@@ -121,6 +123,7 @@ static const NSUInteger WSMaskSize = 4;
     for (int i = 0; i < payloadLength; i++) {
         frameBytes[i] ^= mask[i % 4];
     }
+    return YES;
 }
 
 
@@ -130,7 +133,8 @@ static const NSUInteger WSMaskSize = 4;
 - (id)initWithOpcode:(WSWebSocketOpcodeType)anOpcode data:(NSData *)aData maxSize:(NSUInteger)maxSize {
     self = [super init];
     if (self) {
-        [self constructFrameWithOpcode:anOpcode data:aData maxSize:maxSize];
+        if (![self constructFrameWithOpcode:anOpcode data:aData maxSize:maxSize])
+            return nil;
     }
     return self;
 }

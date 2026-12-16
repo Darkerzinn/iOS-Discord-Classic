@@ -62,9 +62,7 @@
 	<string>1.0</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<key>NSMainNibFile~ipad</key>
-	<string>Storyboard</string>
-	<key>UILaunchImages</key>
+		<key>UILaunchImages</key>
 	<array>
 		<dict>
 			<key>UILaunchImageMinimumOSVersion</key>
@@ -77,9 +75,7 @@
 			<string>{320, 568}</string>
 		</dict>
 	</array>
-	<key>UIMainStoryboardFile</key>
-	<string>Storyboard</string>
-	<key>UIPrerenderedIcon</key>
+		<key>UIPrerenderedIcon</key>
 	<true/>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
