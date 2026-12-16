@@ -16,22 +16,22 @@ Na raiz do repositório:
 
 ```sh
 ./scripts/build-theos.sh
-./scripts/package-cydia.sh build/DiscordClassic.app 1.4
+./scripts/package-cydia.sh build/DiscordClassic.app 1.4-1
 ```
 
-O build cria `build/DiscordClassic.app`; esse diretório é ignorado pelo Git. O empacotador cria:
+O build cria `build/DiscordClassic.app`; esse diretório é ignorado pelo Git. O empacotador cria o pacote Debian `1.4-1` (revisão do pacote Cydia; o app continua na versão `1.4`) e os índices APT:
 
-- `docs/com.darkerzinn.discordclassic_1.4_iphoneos-arm.deb`
+- `docs/com.darkerzinn.discordclassic_1.4-1_iphoneos-arm.deb`
 - `docs/Packages`
 - `docs/Packages.gz`
 
-O Bundle ID do app e o identificador do pacote são `com.darkerzinn.discordclassic`. A versão pública é `1.4`; `CFBundleVersion` permanece `1.0` como número de build.
+O Bundle ID do app e o identificador do pacote são `com.darkerzinn.discordclassic`. O script cria arquivos `control.tar.gz` e `data.tar.gz`: compressão gzip é necessária para o `dpkg-deb` legado do Cydia no iOS 9, que não lê o formato Zstandard (`.zst`) usado como padrão por versões modernas do `dpkg-deb`. A validação do script falha se um artefato não usar gzip. `CFBundleVersion` permanece `1.0` como número de build.
 
 ## Distribuição
 
 O GitHub Pages publica o diretório `docs/` do branch `feat/ios9-native-chat-refresh`:
 
 - Site e fonte Cydia: <https://darkerzinn.github.io/iOS-Discord-Classic/>
-- Pacote direto: <https://darkerzinn.github.io/iOS-Discord-Classic/com.darkerzinn.discordclassic_1.4_iphoneos-arm.deb>
+- Pacote direto: <https://darkerzinn.github.io/iOS-Discord-Classic/com.darkerzinn.discordclassic_1.4-1_iphoneos-arm.deb>
 
 Para adicionar a fonte ao Cydia, informe a URL-base em **Fontes → Editar → Adicionar**. Os índices `Packages` e `Packages.gz` são gerados pelo script junto com o `.deb`.

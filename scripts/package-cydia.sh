@@ -8,7 +8,7 @@ usage() {
 
 [[ $# -ge 1 && $# -le 2 ]] || usage
 APP_INPUT=$1
-VERSION=${2:-1.4}
+VERSION=${2:-1.4-1}
 [[ -d "$APP_INPUT" ]] || { echo "Erro: .app não encontrado: $APP_INPUT" >&2; exit 1; }
 [[ -f "$APP_INPUT/Info.plist" ]] || { echo "Erro: Info.plist ausente no .app" >&2; exit 1; }
 [[ "$VERSION" =~ ^[0-9A-Za-z][0-9A-Za-z.+:~-]*$ ]] || { echo "Erro: versão inválida" >&2; exit 2; }
@@ -31,10 +31,18 @@ mkdir -p "$STAGE/DEBIAN" "$STAGE/Applications" "$DOCS"
 cp -R "$APP_INPUT" "$STAGE/Applications/"
 sed "s/^Version: .*/Version: $VERSION/" "$CONTROL_TEMPLATE" > "$STAGE/DEBIAN/control"
 DEB="$DOCS/${PACKAGE_ID}_${VERSION}_iphoneos-arm.deb"
-dpkg-deb --build "$STAGE" "$DEB" >/dev/null
+chmod 0755 "$STAGE"
+# iOS 9's Cydia/dpkg cannot read the zstd format used by modern dpkg-deb defaults.
+dpkg-deb --root-owner-group -Zgzip -z9 --build "$STAGE" "$DEB" >/dev/null
+if ! ar t "$DEB" | grep -Fxq 'control.tar.gz' || ! ar t "$DEB" | grep -Fxq 'data.tar.gz'; then
+  echo "Erro: pacote não usa compressão gzip compatível com Cydia legado." >&2
+  exit 1
+fi
+dpkg-deb --info "$DEB" >/dev/null
+dpkg-deb --field "$DEB" Package Version Architecture >/dev/null
 (
   cd "$DOCS"
-  dpkg-scanpackages . /dev/null > Packages
+  dpkg-scanpackages . /dev/null | awk 'NF { last = NR } { lines[NR] = $0 } END { for (i = 1; i <= last; i++) print lines[i] }' > Packages
   gzip -n -kf Packages
 )
 printf 'Pacote gerado: %s\nÍndices: %s/Packages e %s/Packages.gz\n' "$DEB" "$DOCS" "$DOCS"

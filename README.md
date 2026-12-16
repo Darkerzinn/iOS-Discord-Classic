@@ -6,14 +6,14 @@ Discord e suas marcas pertencem aos respectivos titulares. Este projeto não é 
 
 ## Status
 
-A versão 1.4 foi compilada com Theos para ARMv7, com alvo mínimo iOS 9.0, e o executável, Bundle ID e metadados do app foram validados. O pacote Debian/Cydia e os índices APT também foram gerados e inspecionados. **O app ainda não foi testado em um iPod real; portanto, a compatibilidade no dispositivo e com o serviço não está confirmada.**
+A versão 1.4 foi compilada com Theos para ARMv7, com alvo mínimo iOS 9.0, e o executável, Bundle ID e metadados do app foram validados. A revisão Debian/Cydia `1.4-1` corrige a compatibilidade do arquivo instalador usando compressão gzip, suportada pelo Cydia legado do iOS 9; os índices APT foram regenerados e inspecionados. **O app ainda não foi testado em um iPod real; portanto, a compatibilidade no dispositivo e com o serviço não está confirmada.**
 
 A interface nativa inclui navegação por servidores e canais, chat, histórico paginado, configurações, membros e visualização de imagens e anexos de vídeo. Chamadas não estão incluídas.
 
 - Site: [Discord Classic](https://darkerzinn.github.io/iOS-Discord-Classic/)
 - Repositório: [Darkerzinn/iOS-Discord-Classic](https://github.com/Darkerzinn/iOS-Discord-Classic)
 - Fonte Cydia: `https://darkerzinn.github.io/iOS-Discord-Classic/`
-- Download direto: [Discord Classic 1.4 (.deb)](https://darkerzinn.github.io/iOS-Discord-Classic/com.darkerzinn.discordclassic_1.4_iphoneos-arm.deb)
+- Download direto: [Pacote Cydia 1.4-1 (app 1.4, .deb)](https://darkerzinn.github.io/iOS-Discord-Classic/com.darkerzinn.discordclassic_1.4-1_iphoneos-arm.deb)
 
 Para adicionar a fonte no Cydia, abra **Fontes → Editar → Adicionar** e informe a URL acima.
 
@@ -40,10 +40,10 @@ Requisitos para o build Linux: Theos com SDK iPhoneOS 16.5, toolchain ARMv7, `ma
 
 ```sh
 ./scripts/build-theos.sh
-./scripts/package-cydia.sh build/DiscordClassic.app 1.4
+./scripts/package-cydia.sh build/DiscordClassic.app 1.4-1
 ```
 
-O `.app` é produzido em `build/DiscordClassic.app` (ignorado pelo Git). O pacote e os índices são criados em `docs/`: `com.darkerzinn.discordclassic_1.4_iphoneos-arm.deb`, `Packages` e `Packages.gz`. Instruções adicionais estão em [`packaging/README.md`](packaging/README.md).
+O `.app` é produzido em `build/DiscordClassic.app` (ignorado pelo Git). O pacote Debian `1.4-1` é uma revisão de empacotamento da versão do app `1.4`; os arquivos criados em `docs/` são `com.darkerzinn.discordclassic_1.4-1_iphoneos-arm.deb`, `Packages` e `Packages.gz`. O script força gzip, formato que o instalador legado do Cydia consegue ler, e valida a estrutura antes de atualizar os índices. Instruções adicionais estão em [`packaging/README.md`](packaging/README.md).
 
 Instalações antigas identificadas como `com.Trevir.Discord` têm outro Bundle ID e podem exigir nova instalação e login.
 
